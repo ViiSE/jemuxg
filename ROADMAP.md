@@ -28,23 +28,23 @@
 
 Сложность: ★☆☆☆☆ — самая простая, ★★★★★★★★★★ — самая сложная.
 
-| # | Приставка | Год | Железо | Сложность | Что переиспользуем |
-|---|---|---|---|---|---|
-| 1 | Sega SG-1000 | 1983 | Z80, TMS9918A, SN76489 | ★★☆☆☆ | — |
-| 2 | ColecoVision | 1982 | Z80, TMS9928A, SN76489, BIOS | ★★☆☆☆ | SG-1000 целиком |
-| 3 | Game Boy (DMG) | 1989 | Sharp LR35902, PPU, 4-канальный APU, MBC | ★★★☆☆ | Controller, AudioSink, VideoSink |
-| 4 | Sega Master System / Game Gear | 1985/1990 | Z80, VDP 315-5124, SN76489, YM2413 опц. | ★★★☆☆ | Z80 и PSG из SG-1000 |
-| 5 | Atari 7800 | 1986 | 6502C, MARIA, TIA (звук) | ★★★★☆ | 6502, TIA, палитра |
-| 6 | Magnavox Odyssey² | 1978 | Intel 8048, 8244/8245 | ★★★★☆ | почти ничего |
-| 7 | Atari 5200 | 1982 | 6502C, ANTIC, GTIA, POKEY, BIOS | ★★★★★ | 6502, аналоговые входы |
-| 8 | Intellivision | 1979 | GI CP1610, STIC, AY-3-8910, Exec ROM | ★★★★★ | только инфраструктура |
-| 9 | PC Engine / TurboGrafx-16 | 1987 | HuC6280, VDC/VCE, 6-канальный PSG | ★★★★★☆ | база 6502/65C02 |
-| 10 | Sega Genesis / Mega Drive | 1988 | 68000, Z80, VDP, YM2612 | ★★★★★★ | Z80 (звук) |
-| 11 | SNES | 1990 | 65C816, PPU, SPC700 + DSP, сопроцессоры | ★★★★★★★ | 6502-семейство частично |
-| 12 | Neo Geo AES/MVS | 1990 | 68000, Z80, LSPC, YM2610 | ★★★★★★★★ | 68000 из Genesis |
-| 13 | PlayStation 1 | 1994 | R3000A, GTE, GPU, SPU, CD-ROM, MDEC | ★★★★★★★★★ | ничего, кроме API |
-| 14 | Sega Saturn | 1994 | 2×SH-2, VDP1/VDP2, SCU DSP, SCSP | ★★★★★★★★★★ | — |
-| 15 | Nintendo 64 | 1996 | R4300i, RSP/RDP, RDRAM | ★★★★★★★★★★ | — |
+| #  | Приставка                      | Год       | Железо                                   | Сложность            | Что переиспользуем               |
+|----|--------------------------------|-----------|------------------------------------------|----------------------|----------------------------------|
+| 1  | Sega SG-1000                   | 1983      | Z80, TMS9918A, SN76489                   | ★★☆☆☆           | —                                |
+| 2  | ColecoVision                   | 1982      | Z80, TMS9928A, SN76489, BIOS             | ★★☆☆☆           | SG-1000 целиком                  |
+| 3  | Game Boy (DMG)                 | 1989      | Sharp LR35902, PPU, 4-канальный APU, MBC | ★★★☆☆           | Controller, AudioSink, VideoSink |
+| 4  | Sega Master System / Game Gear | 1985/1990 | Z80, VDP 315-5124, SN76489, YM2413 опц.  | ★★★☆☆           | Z80 и PSG из SG-1000             |
+| 5  | Atari 7800                     | 1986      | 6502C, MARIA, TIA (звук)                 | ★★★★☆           | 6502, TIA, палитра               |
+| 6  | Magnavox Odyssey²              | 1978      | Intel 8048, 8244/8245                    | ★★★★☆           | почти ничего                     |
+| 7  | Atari 5200                     | 1982      | 6502C, ANTIC, GTIA, POKEY, BIOS          | ★★★★★           | 6502, аналоговые входы           |
+| 8  | Intellivision                  | 1979      | GI CP1610, STIC, AY-3-8910, Exec ROM     | ★★★★★           | только инфраструктура            |
+| 9  | PC Engine / TurboGrafx-16      | 1987      | HuC6280, VDC/VCE, 6-канальный PSG        | ★★★★★☆         | база 6502/65C02                  |
+| 10 | Sega Genesis / Mega Drive      | 1988      | 68000, Z80, VDP, YM2612                  | ★★★★★★         | Z80 (звук)                       |
+| 11 | SNES                           | 1990      | 65C816, PPU, SPC700 + DSP, сопроцессоры  | ★★★★★★★       | 6502-семейство частично          |
+| 12 | Neo Geo AES/MVS                | 1990      | 68000, Z80, LSPC, YM2610                 | ★★★★★★★★     | 68000 из Genesis                 |
+| 13 | PlayStation 1                  | 1994      | R3000A, GTE, GPU, SPU, CD-ROM, MDEC      | ★★★★★★★★★   | ничего, кроме API                |
+| 14 | Sega Saturn                    | 1994      | 2×SH-2, VDP1/VDP2, SCU DSP, SCSP         | ★★★★★★★★★★ | —                                |
+| 15 | Nintendo 64                    | 1996      | R4300i, RSP/RDP, RDRAM                   | ★★★★★★★★★★ | —                                |
 
 Saturn и N64 относятся к пятому поколению вместе с PS1. Если понимать
 ограничение «до поколения PS1» буквально, они входят в цель, но по
@@ -146,17 +146,17 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 
 ## Карта переиспользования
 
-| Компонент | Открывает |
-|---|---|
-| Z80 | SG-1000, ColecoVision, SMS/GG, звук Genesis, звук Neo Geo |
-| TMS9918 | SG-1000, ColecoVision, MSX, частично SMS |
-| SN76489 | SG-1000, ColecoVision, SMS/GG, Genesis |
-| 6502 / 6507 | NES, Atari 2600, Atari 7800, Atari 5200 |
-| TIA | Atari 2600, звук и режим совместимости Atari 7800 |
-| PaddleController | paddle Atari 2600, аналоговые джойстики Atari 5200 |
-| HuC6280 (65C02) | PC Engine |
-| 68000 | Sega Genesis, Neo Geo |
-| MIPS | PlayStation 1, Nintendo 64 |
+| Компонент        | Открывает                                                 |
+|------------------|-----------------------------------------------------------|
+| Z80              | SG-1000, ColecoVision, SMS/GG, звук Genesis, звук Neo Geo |
+| TMS9918          | SG-1000, ColecoVision, MSX, частично SMS                  |
+| SN76489          | SG-1000, ColecoVision, SMS/GG, Genesis                    |
+| 6502 / 6507      | NES, Atari 2600, Atari 7800, Atari 5200                   |
+| TIA              | Atari 2600, звук и режим совместимости Atari 7800         |
+| PaddleController | paddle Atari 2600, аналоговые джойстики Atari 5200        |
+| HuC6280 (65C02)  | PC Engine                                                 |
+| 68000            | Sega Genesis, Neo Geo                                     |
+| MIPS             | PlayStation 1, Nintendo 64                                |
 
 ## Что понадобится добавить в архитектуру
 
