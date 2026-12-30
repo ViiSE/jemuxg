@@ -88,6 +88,26 @@ public final class Lr35902 {
     }
 
     /**
+     * Состояние регистров после штатной загрузки Game Boy Color.
+     */
+    public void resetPostBootCgb() {
+        a = 0x11;
+        f = 0x80;
+        b = 0x00;
+        c = 0x00;
+        d = 0xFF;
+        e = 0x56;
+        h = 0x00;
+        l = 0x0D;
+        sp = 0xFFFE;
+        pc = 0x0100;
+        ime = false;
+        halted = false;
+        haltBug = false;
+        eiDelay = 0;
+    }
+
+    /**
      * Продвигает процессор во времени не менее чем на указанное число
      * T-циклов (инструкции выполняются целиком).
      */
@@ -503,9 +523,10 @@ public final class Lr35902 {
                 rotateRightA();
                 break;
             case 0x10:
-                // STOP: на DMG без переключения скорости ведёт себя как
-                // двухбайтовая пустая операция.
+                // STOP: пропускает следующий байт как padding; на CGB шина
+                // может переключить двойную скорость.
                 pc = (pc + 1) & 0xFFFF;
+                bus.onStop();
                 break;
             case 0x11:
                 setDE(fetch16());

@@ -36,11 +36,22 @@ public final class GameBoyPpu {
     };
 
     private final IntConsumer interruptRequest;
+    private final boolean colorMode;
 
     private final byte[] vram = new byte[VRAM_SIZE];
+    private final byte[] vramBank1 = new byte[VRAM_SIZE];
     private final byte[] oam = new byte[OAM_SIZE];
     private final byte[] framebufferIndices = new byte[FRAMEBUFFER_SIZE];
     private final int[] framebufferArgb = new int[FRAMEBUFFER_SIZE];
+
+    private final byte[] bgPaletteRaw = new byte[64];
+    private final byte[] objPaletteRaw = new byte[64];
+    private final int[] bgPaletteColors = new int[32];
+    private final int[] objPaletteColors = new int[32];
+    private int bcps;
+    private int ocps;
+    private int vramBank;
+    private final byte[] bgPriorityLine = new byte[WIDTH];
 
     private final int[] bgIndices = new int[WIDTH];
     private final int[] spriteY = new int[10];
@@ -70,8 +81,17 @@ public final class GameBoyPpu {
     private boolean statIrqLine;
 
     public GameBoyPpu(IntConsumer interruptRequest) {
+        this(interruptRequest, false);
+    }
+
+    public GameBoyPpu(IntConsumer interruptRequest, boolean colorMode) {
         this.interruptRequest = interruptRequest;
+        this.colorMode = colorMode;
         reset();
+    }
+
+    public boolean colorMode() {
+        return colorMode;
     }
 
     public static int colorForShade(int shade) {
@@ -80,6 +100,14 @@ public final class GameBoyPpu {
 
     public void reset() {
         java.util.Arrays.fill(vram, (byte) 0);
+        java.util.Arrays.fill(vramBank1, (byte) 0);
+        java.util.Arrays.fill(bgPaletteRaw, (byte) 0);
+        java.util.Arrays.fill(objPaletteRaw, (byte) 0);
+        java.util.Arrays.fill(bgPaletteColors, 0);
+        java.util.Arrays.fill(objPaletteColors, 0);
+        bcps = 0;
+        ocps = 0;
+        vramBank = 0;
         java.util.Arrays.fill(oam, (byte) 0);
         lcdc = 0;
         statEnable = 0;
@@ -114,6 +142,131 @@ public final class GameBoyPpu {
         mode = MODE_OAM;
         dot = 0;
         line = 0;
+    }
+
+    /**
+     * HLE-состояние PPU после загрузки Game Boy Color.
+     */
+    public void applyPostBootCgb() {
+        reset();
+        lcdc = 0x91;
+        bgp = 0xFC;
+        obp0 = 0xFF;
+        obp1 = 0xFF;
+        mode = MODE_OAM;
+        dot = 0;
+        line = 0;
+        defaultCgbPalettes();
+    }
+
+    private void defaultCgbPalettes() {
+        int[] shades = {0x7FFF, 0x5294, 0x294A, 0x0000};
+        for (int palette = 0; palette < 8; palette++) {
+            for (int color = 0; color < 4; color++) {
+                int value = shades[color];
+                int index = (palette * 4 + color) * 2;
+                bgPaletteRaw[index] = (byte) (value & 0xFF);
+                bgPaletteRaw[index + 1] = (byte) ((value >> 8) & 0xFF);
+                objPaletteRaw[index] = (byte) (value & 0xFF);
+                objPaletteRaw[index + 1] = (byte) ((value >> 8) & 0xFF);
+                bgPaletteColors[palette * 4 + color] = bgr555ToArgb(value);
+                objPaletteColors[palette * 4 + color] = bgr555ToArgb(value);
+            }
+        }
+    }
+
+    public static int bgr555ToArgb(int value) {
+        int red = value & 0x1F;
+        int green = (value >>> 5) & 0x1F;
+        int blue = (value >>> 10) & 0x1F;
+        int r = (red << 3) | (red >>> 2);
+        int g = (green << 3) | (green >>> 2);
+        int b = (blue << 3) | (blue >>> 2);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static void updatePaletteColor(byte[] raw, int[] colors, int byteIndex) {
+        int colorIndex = (byteIndex >>> 1) & 31;
+        int value = (raw[colorIndex * 2] & 0xFF)
+                | ((raw[colorIndex * 2 + 1] & 0xFF) << 8);
+        colors[colorIndex] = bgr555ToArgb(value & 0x7FFF);
+    }
+
+    public int readColorRegister(int offset) {
+        switch (offset) {
+            case 0:
+                return bcps & 0xFF;
+            case 1: {
+                int result = bgPaletteRaw[bcps & 0x3F] & 0xFF;
+                if ((bcps & 0x80) != 0) {
+                    bcps = 0x80 | ((bcps + 1) & 0x3F);
+                }
+                return result;
+            }
+            case 2:
+                return ocps & 0xFF;
+            case 3: {
+                int result = objPaletteRaw[ocps & 0x3F] & 0xFF;
+                if ((ocps & 0x80) != 0) {
+                    ocps = 0x80 | ((ocps + 1) & 0x3F);
+                }
+                return result;
+            }
+            default:
+                return 0xFF;
+        }
+    }
+
+    public void writeColorRegister(int offset, int value) {
+        int v = value & 0xFF;
+        switch (offset) {
+            case 0:
+                bcps = v & 0xBF;
+                break;
+            case 1: {
+                int index = bcps & 0x3F;
+                bgPaletteRaw[index] = (byte) v;
+                updatePaletteColor(bgPaletteRaw, bgPaletteColors, index);
+                if ((bcps & 0x80) != 0) {
+                    bcps = 0x80 | ((index + 1) & 0x3F);
+                }
+                break;
+            }
+            case 2:
+                ocps = v & 0xBF;
+                break;
+            case 3: {
+                int index = ocps & 0x3F;
+                objPaletteRaw[index] = (byte) v;
+                updatePaletteColor(objPaletteRaw, objPaletteColors, index);
+                if ((ocps & 0x80) != 0) {
+                    ocps = 0x80 | ((index + 1) & 0x3F);
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    public void setVramBank(int bank) {
+        vramBank = bank & 1;
+    }
+
+    public int vramBank() {
+        return vramBank;
+    }
+
+    public byte[] bgPaletteRawSnapshot() {
+        return bgPaletteRaw.clone();
+    }
+
+    public byte[] objPaletteRawSnapshot() {
+        return objPaletteRaw.clone();
+    }
+
+    public byte[] vramBank1Snapshot() {
+        return vramBank1.clone();
     }
 
     private void clearFramebuffer() {
@@ -191,6 +344,7 @@ public final class GameBoyPpu {
         int windowMapBase = (lcdc & 0x40) != 0 ? 0x1C00 : 0x1800;
         boolean unsignedTiles = (lcdc & 0x10) != 0;
         boolean bgEnabled = (lcdc & 0x01) != 0;
+        int rowOffset = y * WIDTH;
 
         for (int x = 0; x < WIDTH; x++) {
             boolean useWindow = windowEnabled
@@ -209,7 +363,23 @@ public final class GameBoyPpu {
                 mapY = (y + (scy & 0xFF)) & 0xFF;
                 mapBase = bgMapBase;
             }
-            int tileIndex = vram[mapBase + ((mapY >>> 3) * 32) + (mapX >>> 3)] & 0xFF;
+            int mapOffset = mapBase + ((mapY >>> 3) * 32) + (mapX >>> 3);
+            int tileIndex = vram[mapOffset] & 0xFF;
+            int attr = colorMode ? (vramBank1[mapOffset] & 0xFF) : 0;
+            int row = mapY & 7;
+            int bitIndex = mapX & 7;
+            int palette = 0;
+            int tileBank = 0;
+            if (colorMode) {
+                palette = attr & 0x07;
+                tileBank = (attr & 0x08) != 0 ? 1 : 0;
+                if ((attr & 0x20) != 0) {
+                    bitIndex = 7 - bitIndex;
+                }
+                if ((attr & 0x40) != 0) {
+                    row = 7 - row;
+                }
+            }
             int tileAddress;
             if (unsignedTiles) {
                 tileAddress = tileIndex * 16;
@@ -217,18 +387,26 @@ public final class GameBoyPpu {
                 int signedIndex = (tileIndex & 0x80) != 0 ? tileIndex - 256 : tileIndex;
                 tileAddress = 0x1000 + signedIndex * 16;
             }
-            int row = mapY & 7;
-            int lo = vram[tileAddress + row * 2] & 0xFF;
-            int hi = vram[tileAddress + row * 2 + 1] & 0xFF;
-            int bit = 7 - (mapX & 7);
+            byte[] tileData = (colorMode && tileBank == 1) ? vramBank1 : vram;
+            int lo = tileData[tileAddress + row * 2] & 0xFF;
+            int hi = tileData[tileAddress + row * 2 + 1] & 0xFF;
+            int bit = 7 - bitIndex;
             int raw = ((lo >>> bit) & 1) | (((hi >>> bit) & 1) << 1);
             if (!bgEnabled) {
                 raw = 0;
             }
             bgIndices[x] = raw;
-            int shade = bgEnabled ? ((bgp >>> (raw * 2)) & 3) : 0;
-            framebufferIndices[y * WIDTH + x] = (byte) shade;
-            framebufferArgb[y * WIDTH + x] = PALETTE[shade];
+            bgPriorityLine[x] = (byte) (colorMode && bgEnabled
+                    && (attr & 0x80) != 0 ? 1 : 0);
+            if (colorMode) {
+                int colorIndex = bgEnabled ? ((palette << 2) | raw) : 0;
+                framebufferIndices[rowOffset + x] = (byte) (colorIndex & 0xFF);
+                framebufferArgb[rowOffset + x] = bgPaletteColors[colorIndex & 31];
+            } else {
+                int shade = bgEnabled ? ((bgp >>> (raw * 2)) & 3) : 0;
+                framebufferIndices[rowOffset + x] = (byte) shade;
+                framebufferArgb[rowOffset + x] = PALETTE[shade];
+            }
         }
         if (windowUsed) {
             windowLine++;
@@ -304,22 +482,34 @@ public final class GameBoyPpu {
                     tile = (tile & 0xFE) | (localY >= 8 ? 1 : 0);
                     localY &= 7;
                 }
+                int tileBank = colorMode && (attr & 0x08) != 0 ? 1 : 0;
+                byte[] tileData = tileBank == 1 ? vramBank1 : vram;
                 int address = tile * 16 + localY * 2;
-                int lo = vram[address] & 0xFF;
-                int hi = vram[address + 1] & 0xFF;
+                int lo = tileData[address] & 0xFF;
+                int hi = tileData[address + 1] & 0xFF;
                 int bit = 7 - localX;
                 int raw = ((lo >>> bit) & 1) | (((hi >>> bit) & 1) << 1);
                 if (raw == 0) {
                     continue;
                 }
                 boolean behind = (attr & 0x80) != 0;
+                if (colorMode && bgPriorityLine[x] != 0) {
+                    break;
+                }
                 if (behind && bgEnabled && bgIndices[x] != 0) {
                     break;
                 }
-                int palette = (attr & 0x10) != 0 ? obp1 : obp0;
-                int shade = (palette >>> (raw * 2)) & 3;
-                framebufferIndices[rowOffset + x] = (byte) shade;
-                framebufferArgb[rowOffset + x] = PALETTE[shade];
+                if (colorMode) {
+                    int palette = attr & 0x07;
+                    int colorIndex = (palette << 2) | raw;
+                    framebufferIndices[rowOffset + x] = (byte) (colorIndex & 0xFF);
+                    framebufferArgb[rowOffset + x] = objPaletteColors[colorIndex & 31];
+                } else {
+                    int palette = (attr & 0x10) != 0 ? obp1 : obp0;
+                    int shade = (palette >>> (raw * 2)) & 3;
+                    framebufferIndices[rowOffset + x] = (byte) shade;
+                    framebufferArgb[rowOffset + x] = PALETTE[shade];
+                }
                 break;
             }
         }
@@ -332,14 +522,34 @@ public final class GameBoyPpu {
         if (isVramBlocked() || index < 0 || index >= VRAM_SIZE) {
             return 0xFF;
         }
-        return vram[index] & 0xFF;
+        byte[] bank = (colorMode && vramBank == 1) ? vramBank1 : vram;
+        return bank[index] & 0xFF;
     }
 
     public void cpuWriteVram(int index, int value) {
         if (isVramBlocked() || index < 0 || index >= VRAM_SIZE) {
             return;
         }
-        vram[index] = (byte) (value & 0xFF);
+        byte[] bank = (colorMode && vramBank == 1) ? vramBank1 : vram;
+        bank[index] = (byte) (value & 0xFF);
+    }
+
+    public int readVramBankRaw(int bank, int index) {
+        if (index < 0 || index >= VRAM_SIZE) {
+            return 0xFF;
+        }
+        return (bank == 1 ? vramBank1[index] : vram[index]) & 0xFF;
+    }
+
+    public void writeVramBankRaw(int bank, int index, int value) {
+        if (index < 0 || index >= VRAM_SIZE) {
+            return;
+        }
+        if (bank == 1) {
+            vramBank1[index] = (byte) (value & 0xFF);
+        } else {
+            vram[index] = (byte) (value & 0xFF);
+        }
     }
 
     private boolean isVramBlocked() {
@@ -610,9 +820,21 @@ public final class GameBoyPpu {
         writer.writeInt(frame);
         writer.writeByte(windowLine);
         writer.writeByte(statIrqLine ? 1 : 0);
+        writer.writeByte(bcps);
+        writer.writeByte(ocps);
+        writer.writeByte(vramBank);
         writer.writeBytes(vram);
+        writer.writeBytes(vramBank1);
+        writer.writeBytes(bgPaletteRaw);
+        writer.writeBytes(objPaletteRaw);
         writer.writeBytes(oam);
         writer.writeBytes(framebufferIndices);
+        if (colorMode) {
+            writer.writeInt(framebufferArgb.length);
+            for (int pixel : framebufferArgb) {
+                writer.writeInt(pixel);
+            }
+        }
     }
 
     public void restore(StateReader reader) {
@@ -635,19 +857,45 @@ public final class GameBoyPpu {
         frame = reader.readInt();
         windowLine = reader.readByte() & 0xFF;
         statIrqLine = reader.readByte() != 0;
+        bcps = reader.readByte() & 0xFF;
+        ocps = reader.readByte() & 0xFF;
+        vramBank = reader.readByte() & 1;
         byte[] savedVram = reader.readBytes();
+        byte[] savedVram1 = reader.readBytes();
+        byte[] savedBgPalette = reader.readBytes();
+        byte[] savedObjPalette = reader.readBytes();
         byte[] savedOam = reader.readBytes();
         byte[] savedFb = reader.readBytes();
         if (savedVram.length != VRAM_SIZE
+                || savedVram1.length != VRAM_SIZE
+                || savedBgPalette.length != 64
+                || savedObjPalette.length != 64
                 || savedOam.length != OAM_SIZE
                 || savedFb.length != FRAMEBUFFER_SIZE) {
             throw new IllegalArgumentException("Invalid Game Boy PPU state sizes");
         }
         System.arraycopy(savedVram, 0, vram, 0, VRAM_SIZE);
+        System.arraycopy(savedVram1, 0, vramBank1, 0, VRAM_SIZE);
+        System.arraycopy(savedBgPalette, 0, bgPaletteRaw, 0, 64);
+        System.arraycopy(savedObjPalette, 0, objPaletteRaw, 0, 64);
         System.arraycopy(savedOam, 0, oam, 0, OAM_SIZE);
         System.arraycopy(savedFb, 0, framebufferIndices, 0, FRAMEBUFFER_SIZE);
-        for (int i = 0; i < FRAMEBUFFER_SIZE; i++) {
-            framebufferArgb[i] = PALETTE[framebufferIndices[i] & 3];
+        for (int i = 0; i < 32; i++) {
+            updatePaletteColor(bgPaletteRaw, bgPaletteColors, i * 2);
+            updatePaletteColor(objPaletteRaw, objPaletteColors, i * 2);
+        }
+        if (colorMode) {
+            int argbLength = reader.readInt();
+            if (argbLength != FRAMEBUFFER_SIZE) {
+                throw new IllegalArgumentException("Invalid Game Boy PPU ARGB state size");
+            }
+            for (int i = 0; i < FRAMEBUFFER_SIZE; i++) {
+                framebufferArgb[i] = reader.readInt();
+            }
+        } else {
+            for (int i = 0; i < FRAMEBUFFER_SIZE; i++) {
+                framebufferArgb[i] = PALETTE[framebufferIndices[i] & 3];
+            }
         }
     }
 }

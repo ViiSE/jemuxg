@@ -28,6 +28,7 @@ target/
 /coleco-roms/
 /bios/
 /gameboy-roms/
+/gbc-roms/
 
 # .idea files
 .idea/

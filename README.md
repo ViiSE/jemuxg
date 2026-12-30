@@ -5,11 +5,13 @@
 # jemuxg
 
 Эмулятор старых консолей. Реализованы NES, Atari 2600, Sega SG-1000,
-ColecoVision и Game Boy (DMG). Для SG-1000 поддерживаются NTSC-картриджи
-`.sg`/`.sc`; запуск проверен на Bomb Jack, H.E.R.O., Flicky, Girl's Garden,
-Monaco GP, Zaxxon, Q-bert и Hustle Chumy. Для ColecoVision поддерживаются
-картриджи `.col` и BIOS 8 КБ. Для Game Boy поддерживаются картриджи `.gb`
-с MBC1/2/3 (включая RTC) и MBC5.
+ColecoVision, Game Boy (DMG) и Game Boy Color (CGB). Для SG-1000
+поддерживаются NTSC-картриджи `.sg`/`.sc`; запуск проверен на Bomb Jack,
+H.E.R.O., Flicky, Girl's Garden, Monaco GP, Zaxxon, Q-bert и Hustle Chumy.
+Для ColecoVision поддерживаются картриджи `.col` и BIOS 8 КБ. Для Game Boy
+поддерживаются картриджи `.gb` с MBC1/2/3 (включая RTC) и MBC5; для Game
+Boy Color — `.gbc` с цветными палитрами, банками VRAM/WRAM, HDMA/GDMA и
+двойной скоростью.
 
 ## Сборка
 
@@ -29,8 +31,7 @@ java -cp target/classes ru.viise.jemuxg.app.Main
 
 Можно передать ROM сразу. Консоль определяется по расширению:
 `.nes` → NES, `.a26` → Atari 2600, `.sg`/`.sc` → Sega SG-1000,
-`.col` → ColecoVision, `.gb` → Game Boy (DMG). Расширение `.gbc` (Game Boy
-Color) пока не поддерживается и явно отклоняется.
+`.col` → ColecoVision, `.gb` → Game Boy (DMG), `.gbc` → Game Boy Color.
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main game.nes
@@ -38,12 +39,13 @@ java -cp target/classes ru.viise.jemuxg.app.Main game.a26
 java -cp target/classes ru.viise.jemuxg.app.Main game.sg
 java -cp target/classes ru.viise.jemuxg.app.Main game.col --bios coleco.rom
 java -cp target/classes ru.viise.jemuxg.app.Main game.gb
+java -cp target/classes ru.viise.jemuxg.app.Main game.gbc
 # или
 java -cp target/classes ru.viise.jemuxg.app.Main --rom game.nes
 ```
 
 Локальную коллекцию удобно держать в `roms/nes`, `roms/atari2600`,
-`roms/sg1000`, `roms/colecovision` и `roms/gameboy` — папка `roms/` исключена из git,
+`roms/sg1000`, `roms/colecovision`, `roms/gameboy` и `roms/gameboycolor` — папка `roms/` исключена из git,
 чтобы не коммитить ROM. Например:
 
 ```bash
@@ -61,6 +63,11 @@ java -cp target/classes ru.viise.jemuxg.app.Main "roms/sg1000/Bomb Jack (Japan).
 `gba_bios.bin` (16 КБ) является BIOS Game Boy Advance и не подходит.
 Также автоматически ищутся `dmg_boot.bin` / `gb_boot.bin` рядом с ROM и
 в `bios/`.
+
+Для Game Boy Color загрузочный ROM тоже необязателен: `--bios` принимает
+CGB boot ROM ровно 2304 байта (`cgb_boot.bin`), также ищутся
+`cgb_boot.bin` / `gbc_boot.bin` рядом с ROM и `bios/cgb_boot.bin`.
+Без него используется HLE-состояние. `gba_bios.bin` (16 КБ) не подходит.
 
 Для неоднозначных файлов консоль можно указать явно:
 
@@ -108,15 +115,15 @@ java -Djava.awt.headless=true -cp target/classes ru.viise.jemuxg.app.Main --smok
 | Стрелки ↑ / ↓ | В режиме паузы: следующий / предыдущий кадр |
 | F12 | Отладочный снимок текущего кадра |
 
-На Game Boy стрелки — крестовина, Z/A/Space — A, X/S — B, Enter — Start,
-Shift/Backspace — Select.
+На Game Boy и Game Boy Color стрелки — крестовина, Z/A/Space — A, X/S — B,
+Enter — Start, Shift/Backspace — Select.
 
 Звук выводится через `javax.sound.sampled`; при отсутствии аудиоустройства
 эмулятор продолжает работать без звука.
 
 Окно открывается в трёхкратном размере кадра консоли: NES — 768×720,
-Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576, Game Boy —
-480×432. При изменении
+Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576, Game Boy и
+Game Boy Color — 480×432. При изменении
 размера окна картинка масштабируется с сохранением пропорций.
 
 ## Тесты
@@ -163,6 +170,9 @@ java -cp target/classes:target/test-classes \
   bug, прерывания), картриджи MBC1/MBC2/MBC3 с RTC/MBC5, таймер,
   PPU (фон, окно, спрайты, STAT/LYC/VBlank), APU, joypad, save/restore,
   отладочные снимки и опциональные тесты Blargg ROM и игр.
+- Game Boy Color: банки WRAM/VRAM, 15-битные BG/OBJ-палитры, атрибуты
+  тайлов и спрайтов, HDMA/GDMA, STOP и двойная скорость, CGB boot ROM и
+  HLE, save/restore, отладчик и опциональные тесты реальных `.gbc`-игр.
 - Z80: набор команд, флаги, такты, прерывания, все префиксы и
   опциональный харнесс для zexdoc/zexall.
 
@@ -291,6 +301,36 @@ meta.json. Подробный план — `todos/TODO-GAMEBOY.md`.
 - save/restore проверяет картридж и boot ROM по размеру и имени, не по хэшу;
 - загрузочный ROM DMG в поставку не входит.
 
+## Game Boy Color
+
+Провайдер `gameboycolor`, слот 0 — картридж `.gbc` (32 КБ–8 МБ кратно
+16 КБ), слот 1 — необязательный CGB boot ROM ровно 2304 байта
+(`cgb_boot.bin`). Без boot ROM используется HLE-состояние CGB (A=`$11`,
+AF=`$1180`, BC=`$0000`, DE=`$FF56`, HL=`$000D`, PC=`$0100`). Boot ROM
+отображается на `$0000–$00FF` и `$0200–$08FF`, оставляя заголовок
+картриджа `$0100–$01FF` видимым, и отключается записью в `$FF50`.
+
+Реализовано: 8 банков WRAM (`SVBK`/`$FF70`, банк 0 в `$C000–$CFFF`),
+2 банка VRAM (`VBK`/`$FF4F`), 8 BG- и 8 OBJ-палитр (`$FF68–$FF6B`,
+BGR555 → ARGB), атрибуты карт и спрайтов (палитра, банк тайлов, X/Y-flip,
+приоритет BG-to-OAM), спрайты 8×8/8×16, HDMA/GDMA (`$FF51–$FF55`),
+`KEY0`/`KEY1`, переключение двойной скорости через `STOP`, таймер/APU с
+учётом скорости, картриджи MBC1/2/3 (RTC)/5, save/restore (включая банки,
+палитры, HDMA и скорость), отладчик F12. Проверено с настоящим
+`cgb_boot.bin` на Zelda: Link's Awakening DX, Pokémon Crystal, Super
+Mario Bros. Deluxe, Tetris DX и Wario Land 3 — все загружаются и рисуют
+цветные кадры. Подробный план — `todos/TODO-GAMEBOY-COLOR.md`.
+
+Ограничения Game Boy Color:
+
+- SGB, инфракрасный порт, link cable, камера, принтер, tilt и rumble не
+  эмулируются;
+- PPU/APU остаются упрощёнными по сравнению с точным железом (часть
+  редких CGB-квирков и тайминговых эффектов не воспроизводится);
+- нет постоянных `.sav`-файлов и RTC на хосте;
+- save/restore проверяет картридж и boot ROM по размеру и имени, не по хэшу;
+- загрузочный ROM CGB в поставку не входит.
+
 ## Отладка
 
 F10 включает режим паузы. В нём стрелка вверх выполняет один кадр вперёд,
@@ -329,7 +369,9 @@ debug/<имя-ROM>/frame-<номер>/
 `framebuffer.idx` (оттенки DMG 0..3), `wram.bin` (8 КБ), `vram.bin`
 (8 КБ), `oam.bin` (160 байт), `hram.bin` (127 байт), `cart-ram.bin`,
 `registers.txt` (LR35902, PPU, таймер, APU, BIOS/картридж), `hashes.txt`
-и `meta.json`.
+и `meta.json`. Для Game Boy Color дополнительно пишутся `vram-bank1.bin`,
+`bg-palette.bin`, `obj-palette.bin`, 32 КБ `wram.bin`, а `framebuffer.idx`
+хранит индекс палитры CGB 0..31.
 
 Для Atari 2600 снимок содержит:
 

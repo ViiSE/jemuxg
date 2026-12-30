@@ -590,6 +590,24 @@ public final class GameBoyApu implements AudioProcessor {
         return read(offset);
     }
 
+    /**
+     * Текущие значения выходов каналов 1/2 для CGB-регистра PCM12.
+     */
+    public int pcm12() {
+        int ch1 = Math.min(15, Math.max(0, channelOutput(0)));
+        int ch2 = Math.min(15, Math.max(0, channelOutput(1)));
+        return ((ch1 & 0x0F) << 4) | (ch2 & 0x0F);
+    }
+
+    /**
+     * Текущие значения выходов каналов 3/4 для CGB-регистра PCM34.
+     */
+    public int pcm34() {
+        int ch3 = Math.min(15, Math.max(0, channelOutput(2)));
+        int ch4 = Math.min(15, Math.max(0, channelOutput(3)));
+        return ((ch3 & 0x0F) << 4) | (ch4 & 0x0F);
+    }
+
     public boolean powered() {
         return power;
     }

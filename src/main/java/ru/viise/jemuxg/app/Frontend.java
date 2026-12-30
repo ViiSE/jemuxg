@@ -96,9 +96,11 @@ public final class Frontend {
         media = FileMedia.open(romPath, MediaKind.CARTRIDGE);
         boolean colecovision = "colecovision".equals(consoleId);
         boolean gameboy = "gameboy".equals(consoleId);
+        boolean gameboyColor = "gameboycolor".equals(consoleId);
         Path resolvedBios = colecovision
                 ? resolveBiosPath(romPath, biosPath)
-                : gameboy ? resolveGameBoyBiosPath(romPath, biosPath) : null;
+                : gameboy ? resolveGameBoyBiosPath(romPath, biosPath)
+                : gameboyColor ? resolveGameBoyColorBiosPath(romPath, biosPath) : null;
         biosMedia = resolvedBios != null
                 ? FileMedia.open(resolvedBios, MediaKind.CARTRIDGE)
                 : null;
@@ -297,6 +299,42 @@ public final class Frontend {
         for (Path candidate : candidates) {
             if (Files.isRegularFile(candidate) && Files.isReadable(candidate)
                     && Files.size(candidate) == 256) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Ищет необязательный CGB boot ROM (2304 байта).
+     */
+    private static Path resolveGameBoyColorBiosPath(Path romPath, Path biosPath)
+            throws IOException {
+        if (biosPath != null) {
+            if (!Files.isRegularFile(biosPath) || !Files.isReadable(biosPath)) {
+                throw new IOException("Загрузочный ROM Game Boy Color не найден или недоступен: " + biosPath);
+            }
+            long size = Files.size(biosPath);
+            if (size != 2304) {
+                throw new IOException(
+                        "Загрузочный ROM Game Boy Color должен быть ровно 2304 байта, а файл "
+                                + biosPath + " имеет размер " + size + " байт. "
+                                + "gba_bios.bin (16 КБ) — это BIOS Game Boy Advance, а не CGB; "
+                                + "укажите cgb_boot.bin или уберите --bios для HLE-загрузки.");
+            }
+            return biosPath;
+        }
+        List<Path> candidates = new ArrayList<>();
+        Path parent = romPath.getParent();
+        if (parent != null) {
+            candidates.add(parent.resolve("cgb_boot.bin"));
+            candidates.add(parent.resolve("gbc_boot.bin"));
+        }
+        candidates.add(Path.of("bios", "cgb_boot.bin"));
+        candidates.add(Path.of("bios", "gbc_boot.bin"));
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate) && Files.isReadable(candidate)
+                    && Files.size(candidate) == 2304) {
                 return candidate;
             }
         }

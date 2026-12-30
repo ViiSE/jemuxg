@@ -22,9 +22,10 @@ import ru.viise.jemuxg.hardware.video.ppu_dmg.GameBoyPpu;
 public final class GameBoyBus implements Lr35902Bus {
 
     private static final int STATE_MAGIC = 0x47424253;
-    private static final int STATE_VERSION = 1;
+    private static final int STATE_VERSION = 2;
 
-    private final byte[] wram = new byte[GameBoyConstants.WRAM_SIZE];
+    private final boolean cgb;
+    private final byte[] wram = new byte[32 * 1024];
     private final byte[] hram = new byte[GameBoyConstants.HRAM_SIZE];
     private final GameBoyCartridgeSlot cartridgeSlot;
     private final GameBoyBiosSlot biosSlot;
@@ -32,6 +33,22 @@ public final class GameBoyBus implements Lr35902Bus {
     private final GameBoyTimer timer;
     private final GameBoyApu apu;
     private final GameBoyJoypad joypad;
+
+    private boolean doubleSpeed;
+    private int key0;
+    private int key1;
+    private int vbk;
+    private int svbk;
+    private int rp;
+    private int opri;
+    private final int[] cgbRegisters = new int[6];
+    private int hdmaSource;
+    private int hdmaDest;
+    private int hdmaRemaining;
+    private boolean hdmaActive;
+    private boolean hdmaHblank;
+    private int hdmaStall;
+    private int lastPpuMode;
 
     private long cycles;
     private int frameCycle;
@@ -56,13 +73,23 @@ public final class GameBoyBus implements Lr35902Bus {
     private int unused04;
 
     public GameBoyBus(GameBoyCartridgeSlot cartridgeSlot, GameBoyBiosSlot biosSlot) {
+        this(cartridgeSlot, biosSlot, false);
+    }
+
+    public GameBoyBus(GameBoyCartridgeSlot cartridgeSlot, GameBoyBiosSlot biosSlot,
+            boolean cgb) {
         this.cartridgeSlot = cartridgeSlot;
         this.biosSlot = biosSlot;
-        this.ppu = new GameBoyPpu(this::requestInterrupt);
+        this.cgb = cgb;
+        this.ppu = new GameBoyPpu(this::requestInterrupt, cgb);
         this.timer = new GameBoyTimer(this::requestInterrupt);
         this.apu = new GameBoyApu();
         this.joypad = new GameBoyJoypad(this::requestInterrupt);
         reset();
+    }
+
+    public boolean isCgb() {
+        return cgb;
     }
 
     public void reset() {
@@ -91,6 +118,21 @@ public final class GameBoyBus implements Lr35902Bus {
         unused01 = 0;
         unused02 = 0;
         unused04 = 0;
+        doubleSpeed = false;
+        key0 = 0;
+        key1 = 0;
+        vbk = 0;
+        svbk = 0;
+        rp = 0;
+        opri = 0;
+        java.util.Arrays.fill(cgbRegisters, 0);
+        hdmaSource = 0;
+        hdmaDest = 0;
+        hdmaRemaining = 0;
+        hdmaActive = false;
+        hdmaHblank = false;
+        hdmaStall = 0;
+        lastPpuMode = ppu.mode();
     }
 
     /**
@@ -103,6 +145,53 @@ public final class GameBoyBus implements Lr35902Bus {
         timer.applyPostBoot();
         ppu.applyPostBoot();
         apu.applyPostBoot();
+    }
+
+    /**
+     * HLE-состояние после загрузки Game Boy Color.
+     */
+    public void applyPostBootCgb() {
+        bootRomActive = false;
+        interruptFlag = 0xE1;
+        interruptEnable = 0;
+        key0 = 0x80;
+        key1 = 0;
+        vbk = 0;
+        svbk = 0;
+        ppu.setVramBank(0);
+        timer.applyPostBoot();
+        ppu.applyPostBootCgb();
+        apu.applyPostBoot();
+        lastPpuMode = ppu.mode();
+    }
+
+    public boolean doubleSpeed() {
+        return doubleSpeed;
+    }
+
+    public int key1() {
+        return (doubleSpeed ? 0x80 : 0) | (key1 & 1);
+    }
+
+    public int vbk() {
+        return vbk & 1;
+    }
+
+    public int svbk() {
+        return svbk & 7;
+    }
+
+    private int selectedWramBank() {
+        int bank = svbk & 7;
+        return bank == 0 ? 1 : bank;
+    }
+
+    @Override
+    public void onStop() {
+        if (cgb && (key1 & 1) != 0) {
+            doubleSpeed = !doubleSpeed;
+            key1 = 0;
+        }
     }
 
     public GameBoyPpu ppu() {
@@ -197,11 +286,57 @@ public final class GameBoyBus implements Lr35902Bus {
     }
 
     private void advance(int amount) {
+        if (hdmaStall > 0) {
+            int stall = Math.min(hdmaStall, amount);
+            hdmaStall -= stall;
+            cycles += amount;
+            // Во время GDMA процессор ждёт; системное время идёт.
+            boolean wasDouble = doubleSpeed;
+            int peripheral = wasDouble ? amount / 2 : amount;
+            frameCycle += peripheral;
+            timer.tick(amount);
+            ppu.tick(peripheral);
+            apu.tick(peripheral);
+            joypad.update();
+            advanceSerial(amount);
+            advanceDma(amount);
+            cartridgeSlot.tickRtc(amount);
+            while (frameCycle >= GameBoyConstants.FRAME_CYCLES) {
+                frameCycle -= GameBoyConstants.FRAME_CYCLES;
+                frameCount++;
+            }
+            lastPpuMode = ppu.mode();
+            return;
+        }
         cycles += amount;
-        frameCycle += amount;
+        int peripheral = doubleSpeed ? amount / 2 : amount;
+        frameCycle += peripheral;
         timer.tick(amount);
-        ppu.tick(amount);
-        apu.tick(amount);
+        int beforeMode = lastPpuMode;
+        int beforeLine = ppu.line();
+        ppu.tick(peripheral);
+        if (cgb && hdmaActive && hdmaHblank && !doubleSpeed) {
+            if ((ppu.lcdc() & 0x80) == 0) {
+                while (hdmaActive) {
+                    runHdmaBlock();
+                }
+            } else if (ppu.mode() == GameBoyPpu.MODE_HBLANK
+                    && (beforeMode != GameBoyPpu.MODE_HBLANK
+                            || ppu.line() != beforeLine)) {
+                runHdmaBlock();
+            }
+        } else if (cgb && hdmaActive && hdmaHblank && doubleSpeed) {
+            if ((ppu.lcdc() & 0x80) == 0) {
+                while (hdmaActive) {
+                    runHdmaBlock();
+                }
+            } else if (ppu.mode() == GameBoyPpu.MODE_HBLANK
+                    && (beforeMode != GameBoyPpu.MODE_HBLANK
+                            || ppu.line() != beforeLine)) {
+                runHdmaBlock();
+            }
+        }
+        apu.tick(peripheral);
         joypad.update();
         advanceSerial(amount);
         advanceDma(amount);
@@ -210,6 +345,65 @@ public final class GameBoyBus implements Lr35902Bus {
             frameCycle -= GameBoyConstants.FRAME_CYCLES;
             frameCount++;
         }
+        lastPpuMode = ppu.mode();
+    }
+
+    private void runHdmaBlock() {
+        if (!hdmaActive || hdmaRemaining <= 0) {
+            hdmaActive = false;
+            return;
+        }
+        int bank = vbk & 1;
+        int src = hdmaSource & 0xFFFF;
+        int dst = hdmaDest & 0x1FFF;
+        for (int i = 0; i < 16; i++) {
+            int value = readBus((src + i) & 0xFFFF);
+            ppu.writeVramBankRaw(bank, (dst + i) & 0x1FFF, value);
+        }
+        hdmaSource = (src + 16) & 0xFFFF;
+        hdmaDest = (dst + 16) & 0x1FFF;
+        hdmaRemaining--;
+        if (hdmaRemaining <= 0) {
+            hdmaActive = false;
+            hdmaHblank = false;
+            hdmaRemaining = 0;
+        }
+    }
+
+    private void writeHdma5(int value) {
+        if ((value & 0x80) == 0) {
+            if (hdmaActive) {
+                hdmaActive = false;
+                hdmaHblank = false;
+                hdmaRemaining = 0;
+                return;
+            }
+            int blocks = (value & 0x7F) + 1;
+            hdmaRemaining = blocks;
+            hdmaActive = true;
+            hdmaHblank = false;
+            while (hdmaActive) {
+                runHdmaBlock();
+            }
+            hdmaStall += blocks * 8;
+        } else {
+            int blocks = (value & 0x7F) + 1;
+            hdmaRemaining = blocks;
+            hdmaActive = true;
+            hdmaHblank = true;
+            if ((ppu.lcdc() & 0x80) == 0) {
+                while (hdmaActive) {
+                    runHdmaBlock();
+                }
+            }
+        }
+    }
+
+    private int readHdma5() {
+        if (hdmaActive) {
+            return (hdmaRemaining - 1) & 0x7F;
+        }
+        return 0xFF;
     }
 
     private void advanceSerial(int amount) {
@@ -273,7 +467,11 @@ public final class GameBoyBus implements Lr35902Bus {
     public int read(int address) {
         address &= 0xFFFF;
         if (address < 0x8000) {
-            if (address < 0x100 && bootRomActive) {
+            if (cgb && bootRomActive && address < 0x900
+                    && !(address >= 0x100 && address < 0x200)) {
+                return biosSlot.read(address);
+            }
+            if (!cgb && address < 0x100 && bootRomActive) {
                 return biosSlot.read(address);
             }
             return cartridgeSlot.read(address);
@@ -284,10 +482,24 @@ public final class GameBoyBus implements Lr35902Bus {
         if (address < 0xC000) {
             return cartridgeSlot.read(address);
         }
+        if (address < 0xD000) {
+            return wram[address - 0xC000] & 0xFF;
+        }
         if (address < 0xE000) {
+            if (cgb) {
+                return wram[selectedWramBank() * 0x1000 + (address - 0xD000)] & 0xFF;
+            }
             return wram[address - 0xC000] & 0xFF;
         }
         if (address < 0xFE00) {
+            if (cgb) {
+                int offset = address - 0xE000;
+                if (offset < 0x1000) {
+                    return wram[offset] & 0xFF;
+                }
+                return wram[selectedWramBank() * 0x1000
+                        + (offset - 0x1000)] & 0xFF;
+            }
             return wram[address - 0xE000] & 0xFF;
         }
         if (address < 0xFEA0) {
@@ -316,10 +528,24 @@ public final class GameBoyBus implements Lr35902Bus {
         if (address < 0xC000) {
             return cartridgeSlot.read(address);
         }
+        if (address < 0xD000) {
+            return wram[address - 0xC000] & 0xFF;
+        }
         if (address < 0xE000) {
+            if (cgb) {
+                return wram[selectedWramBank() * 0x1000 + (address - 0xD000)] & 0xFF;
+            }
             return wram[address - 0xC000] & 0xFF;
         }
         if (address < 0xFE00) {
+            if (cgb) {
+                int offset = address - 0xE000;
+                if (offset < 0x1000) {
+                    return wram[offset] & 0xFF;
+                }
+                return wram[selectedWramBank() * 0x1000
+                        + (offset - 0x1000)] & 0xFF;
+            }
             return wram[address - 0xE000] & 0xFF;
         }
         if (address < 0xFEA0) {
@@ -345,7 +571,24 @@ public final class GameBoyBus implements Lr35902Bus {
                     0xFF47, 0xFF48, 0xFF49, 0xFF4A, 0xFF4B ->
                     ppu.readRegister(address - 0xFF40);
             case 0xFF46 -> ppu.dma();
+            case 0xFF4C -> cgb ? key0 : 0xFF;
+            case 0xFF4D -> cgb ? (key1() | 0x7E) : 0xFF;
+            case 0xFF4F -> cgb ? (0xFE | (vbk & 1)) : 0xFF;
             case 0xFF50 -> 0xFF;
+            case 0xFF51 -> cgb ? ((hdmaSource >>> 8) & 0xFF) : 0xFF;
+            case 0xFF52 -> cgb ? (hdmaSource & 0xF0) : 0xFF;
+            case 0xFF53 -> cgb ? ((hdmaDest >>> 8) & 0x1F) : 0xFF;
+            case 0xFF54 -> cgb ? (hdmaDest & 0xF0) : 0xFF;
+            case 0xFF55 -> cgb ? readHdma5() : 0xFF;
+            case 0xFF56 -> cgb ? (rp | 0x3E) : 0xFF;
+            case 0xFF68, 0xFF69, 0xFF6A, 0xFF6B ->
+                    cgb ? ppu.readColorRegister(address - 0xFF68) : 0xFF;
+            case 0xFF6C -> cgb ? (opri | 0xFE) : 0xFF;
+            case 0xFF70 -> cgb ? (0xF8 | (svbk & 7)) : 0xFF;
+            case 0xFF72, 0xFF73, 0xFF74, 0xFF75 ->
+                    cgb ? cgbRegisters[address - 0xFF72] : 0xFF;
+            case 0xFF76 -> cgb ? apu.pcm12() : 0xFF;
+            case 0xFF77 -> cgb ? apu.pcm34() : 0xFF;
             default -> {
                 if (address >= 0xFF10 && address <= 0xFF3F) {
                     yield apu.read(address - 0xFF10);
@@ -371,12 +614,31 @@ public final class GameBoyBus implements Lr35902Bus {
             cartridgeSlot.write(address, value);
             return;
         }
-        if (address < 0xE000) {
+        if (address < 0xD000) {
             wram[address - 0xC000] = (byte) value;
             return;
         }
+        if (address < 0xE000) {
+            if (cgb) {
+                wram[selectedWramBank() * 0x1000 + (address - 0xD000)]
+                        = (byte) value;
+            } else {
+                wram[address - 0xC000] = (byte) value;
+            }
+            return;
+        }
         if (address < 0xFE00) {
-            wram[address - 0xE000] = (byte) value;
+            if (cgb) {
+                int offset = address - 0xE000;
+                if (offset < 0x1000) {
+                    wram[offset] = (byte) value;
+                } else {
+                    wram[selectedWramBank() * 0x1000
+                            + (offset - 0x1000)] = (byte) value;
+                }
+            } else {
+                wram[address - 0xE000] = (byte) value;
+            }
             return;
         }
         if (address < 0xFEA0) {
@@ -423,9 +685,75 @@ public final class GameBoyBus implements Lr35902Bus {
                 dmaIndex = 0;
                 dmaCycleAccumulator = 0;
             }
+            case 0xFF4C -> {
+                if (cgb) {
+                    key0 = value;
+                }
+            }
+            case 0xFF4D -> {
+                if (cgb) {
+                    key1 = value & 1;
+                }
+            }
+            case 0xFF4F -> {
+                if (cgb) {
+                    vbk = value & 1;
+                    ppu.setVramBank(vbk);
+                }
+            }
             case 0xFF50 -> {
                 if (value != 0) {
                     bootRomActive = false;
+                }
+            }
+            case 0xFF51 -> {
+                if (cgb) {
+                    hdmaSource = (hdmaSource & 0x00FF) | ((value & 0xFF) << 8);
+                }
+            }
+            case 0xFF52 -> {
+                if (cgb) {
+                    hdmaSource = (hdmaSource & 0xFF00) | (value & 0xF0);
+                }
+            }
+            case 0xFF53 -> {
+                if (cgb) {
+                    hdmaDest = (hdmaDest & 0x00FF) | ((value & 0x1F) << 8);
+                }
+            }
+            case 0xFF54 -> {
+                if (cgb) {
+                    hdmaDest = (hdmaDest & 0x1F00) | (value & 0xF0);
+                }
+            }
+            case 0xFF55 -> {
+                if (cgb) {
+                    writeHdma5(value);
+                }
+            }
+            case 0xFF56 -> {
+                if (cgb) {
+                    rp = value & 0xC1;
+                }
+            }
+            case 0xFF68, 0xFF69, 0xFF6A, 0xFF6B -> {
+                if (cgb) {
+                    ppu.writeColorRegister(address - 0xFF68, value);
+                }
+            }
+            case 0xFF6C -> {
+                if (cgb) {
+                    opri = value & 1;
+                }
+            }
+            case 0xFF70 -> {
+                if (cgb) {
+                    svbk = value & 7;
+                }
+            }
+            case 0xFF72, 0xFF73, 0xFF74, 0xFF75 -> {
+                if (cgb) {
+                    cgbRegisters[address - 0xFF72] = value;
                 }
             }
             default -> {
@@ -437,7 +765,15 @@ public final class GameBoyBus implements Lr35902Bus {
     }
 
     public byte[] wramSnapshot() {
-        return wram.clone();
+        return java.util.Arrays.copyOf(wram, cgb ? wram.length : GameBoyConstants.WRAM_SIZE);
+    }
+
+    public int hdmaRemaining() {
+        return hdmaRemaining;
+    }
+
+    public boolean hdmaActive() {
+        return hdmaActive;
     }
 
     public byte[] hramSnapshot() {
@@ -464,6 +800,23 @@ public final class GameBoyBus implements Lr35902Bus {
         writer.writeInt(dmaIndex);
         writer.writeInt(dmaCycleAccumulator);
         writer.writeBytes(serialLog.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        writer.writeByte(doubleSpeed ? 1 : 0);
+        writer.writeByte(key0);
+        writer.writeByte(key1);
+        writer.writeByte(vbk);
+        writer.writeByte(svbk);
+        writer.writeByte(rp);
+        writer.writeByte(opri);
+        for (int value : cgbRegisters) {
+            writer.writeByte(value);
+        }
+        writer.writeInt(hdmaSource);
+        writer.writeInt(hdmaDest);
+        writer.writeInt(hdmaRemaining);
+        writer.writeByte(hdmaActive ? 1 : 0);
+        writer.writeByte(hdmaHblank ? 1 : 0);
+        writer.writeInt(hdmaStall);
+        writer.writeInt(lastPpuMode);
     }
 
     public void restore(StateReader reader) {
@@ -496,6 +849,24 @@ public final class GameBoyBus implements Lr35902Bus {
         byte[] log = reader.readBytes();
         serialLog.setLength(0);
         serialLog.append(new String(log, java.nio.charset.StandardCharsets.UTF_8));
+        doubleSpeed = reader.readByte() != 0;
+        key0 = reader.readByte() & 0xFF;
+        key1 = reader.readByte() & 0xFF;
+        vbk = reader.readByte() & 1;
+        svbk = reader.readByte() & 7;
+        rp = reader.readByte() & 0xFF;
+        opri = reader.readByte() & 0xFF;
+        for (int i = 0; i < cgbRegisters.length; i++) {
+            cgbRegisters[i] = reader.readByte() & 0xFF;
+        }
+        hdmaSource = reader.readInt() & 0xFFFF;
+        hdmaDest = reader.readInt() & 0x1FFF;
+        hdmaRemaining = reader.readInt();
+        hdmaActive = reader.readByte() != 0;
+        hdmaHblank = reader.readByte() != 0;
+        hdmaStall = reader.readInt();
+        lastPpuMode = reader.readInt();
+        ppu.setVramBank(vbk);
         unused00 = unused01 = unused02 = unused04 = 0;
     }
 }

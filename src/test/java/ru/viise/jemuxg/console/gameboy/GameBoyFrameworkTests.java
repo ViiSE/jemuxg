@@ -244,14 +244,10 @@ public final class GameBoyFrameworkTests {
         check("atari2600".equals(detectConsole("game.a26")),
                 ".a26 detection is unchanged");
 
-        boolean rejected = false;
-        try {
-            detectConsole("game.gbc");
-        } catch (InvocationTargetException e) {
-            rejected = e.getCause() instanceof IllegalArgumentException
-                    && e.getCause().getMessage().contains(".gbc");
-        }
-        check(rejected, ".gbc is explicitly reported as unsupported");
+        check("gameboycolor".equals(detectConsole("game.gbc")),
+                ".gbc is detected as gameboycolor");
+        check("gameboycolor".equals(detectConsole("GAME.GBC")),
+                ".gbc detection is case-insensitive");
     }
 
     private static void frontendWindow() {

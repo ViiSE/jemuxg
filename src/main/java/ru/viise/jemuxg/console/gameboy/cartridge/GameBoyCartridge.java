@@ -260,14 +260,22 @@ public final class GameBoyCartridge implements Cartridge, Bus, Stateful {
                 }
             }
         } else if (mapperCode == MAPPER_MBC2) {
-            bank = upperBank == 0 ? 0 : (romBankLow & 0x0F);
-            if (bank == 0) {
-                bank = 1;
+            if (upperBank == 0) {
+                bank = 0;
+            } else {
+                bank = romBankLow & 0x0F;
+                if (bank == 0) {
+                    bank = 1;
+                }
             }
         } else if (mapperCode == MAPPER_MBC3) {
-            bank = upperBank == 0 ? 0 : romBankLow;
-            if (bank == 0) {
-                bank = 1;
+            if (upperBank == 0) {
+                bank = 0;
+            } else {
+                bank = romBankLow;
+                if (bank == 0) {
+                    bank = 1;
+                }
             }
         } else if (mapperCode == MAPPER_MBC5) {
             bank = upperBank == 0 ? 0 : (romBankLow | (romBankHigh << 8));

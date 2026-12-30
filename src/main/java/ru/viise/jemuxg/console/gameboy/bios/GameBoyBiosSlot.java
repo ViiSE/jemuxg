@@ -10,7 +10,16 @@ import ru.viise.jemuxg.api.storage.StorageSlot;
  */
 public final class GameBoyBiosSlot implements StorageSlot {
 
+    private final boolean cgb;
     private GameBoyBios bios;
+
+    public GameBoyBiosSlot() {
+        this(false);
+    }
+
+    public GameBoyBiosSlot(boolean cgb) {
+        this.cgb = cgb;
+    }
 
     @Override
     public String id() {
@@ -29,7 +38,7 @@ public final class GameBoyBiosSlot implements StorageSlot {
 
     @Override
     public void insert(Media media) {
-        bios = new GameBoyBios(media);
+        bios = new GameBoyBios(media, cgb);
     }
 
     @Override

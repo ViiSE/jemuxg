@@ -15,6 +15,10 @@
   картриджи, кейпад и спиннер контроллеров, save/restore, отладка.
 - [x] **Game Boy (DMG)** — Sharp LR35902, PPU 160×144, APU, таймер,
   MBC1/2/3 (RTC)/5, joypad, загрузочный ROM/HLE, save/restore, отладка.
+- [x] **Game Boy Color (CGB)** — банки WRAM/VRAM, BG/OBJ-палитры и
+  атрибуты, HDMA/GDMA, двойная скорость, CGB boot ROM/HLE, save/restore,
+  отладка; проверено на Zelda DX, Pokémon Crystal, SMB Deluxe, Tetris DX,
+  Wario Land 3.
 
 ## Принципы приоритезации
 
@@ -208,7 +212,9 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 ### Этап 2. Портативные и Sega (ориентир: 1–2 месяца)
 
 - [x] Game Boy (DMG): LR35902, PPU, APU, MBC1/2/3 (RTC)/5, таймер,
-      joypad, save/restore, отладка; `.gb`, `.gbc` пока отклоняется.
+      joypad, save/restore, отладка; `.gb`.
+- [x] Game Boy Color (CGB): банки WRAM/VRAM, палитры и атрибуты,
+      HDMA/GDMA, двойная скорость, CGB boot ROM/HLE, save/restore; `.gbc`.
 - [ ] SMS/Game Gear: VDP mode 4, мапперы, Pause/NMI.
 
 ### Этап 3. Atari (ориентир: 2–3 месяца)
@@ -238,7 +244,8 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 
 Этап 1 закрыт: **Sega SG-1000** и **ColecoVision** готовы, общий
 фундамент Z80 + TMS9918/9928 + SN76489 теперь используется дальше.
-**Game Boy (DMG)** также готов: LR35902, PPU, APU, таймер, MBC1/2/3 (RTC)/5,
+**Game Boy (DMG)** и **Game Boy Color** также готовы: LR35902, PPU, APU,
+таймер, MBC1/2/3 (RTC)/5, банки и палитры CGB, HDMA/GDMA, двойная скорость,
 save/restore и отладка. Следующий шаг — **SMS/Game Gear**: VDP mode 4
 опирается на уже готовые Z80 и PSG.
 
