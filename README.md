@@ -4,11 +4,12 @@
 
 # jemuxg
 
-Эмулятор старых консолей. Реализованы NES, Atari 2600, Sega SG-1000 и
-ColecoVision. Для SG-1000 поддерживаются NTSC-картриджи `.sg`/`.sc`;
-запуск проверен на Bomb Jack, H.E.R.O., Flicky, Girl's Garden, Monaco GP,
-Zaxxon, Q-bert и Hustle Chumy. Для ColecoVision поддерживаются картриджи
-`.col` и BIOS 8 КБ.
+Эмулятор старых консолей. Реализованы NES, Atari 2600, Sega SG-1000,
+ColecoVision и Game Boy (DMG). Для SG-1000 поддерживаются NTSC-картриджи
+`.sg`/`.sc`; запуск проверен на Bomb Jack, H.E.R.O., Flicky, Girl's Garden,
+Monaco GP, Zaxxon, Q-bert и Hustle Chumy. Для ColecoVision поддерживаются
+картриджи `.col` и BIOS 8 КБ. Для Game Boy поддерживаются картриджи `.gb`
+с MBC1/2/3 (включая RTC) и MBC5.
 
 ## Сборка
 
@@ -28,19 +29,21 @@ java -cp target/classes ru.viise.jemuxg.app.Main
 
 Можно передать ROM сразу. Консоль определяется по расширению:
 `.nes` → NES, `.a26` → Atari 2600, `.sg`/`.sc` → Sega SG-1000,
-`.col` → ColecoVision.
+`.col` → ColecoVision, `.gb` → Game Boy (DMG). Расширение `.gbc` (Game Boy
+Color) пока не поддерживается и явно отклоняется.
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main game.nes
 java -cp target/classes ru.viise.jemuxg.app.Main game.a26
 java -cp target/classes ru.viise.jemuxg.app.Main game.sg
 java -cp target/classes ru.viise.jemuxg.app.Main game.col --bios coleco.rom
+java -cp target/classes ru.viise.jemuxg.app.Main game.gb
 # или
 java -cp target/classes ru.viise.jemuxg.app.Main --rom game.nes
 ```
 
 Локальную коллекцию удобно держать в `roms/nes`, `roms/atari2600`,
-`roms/sg1000` и `roms/colecovision` — папка `roms/` исключена из git,
+`roms/sg1000`, `roms/colecovision` и `roms/gameboy` — папка `roms/` исключена из git,
 чтобы не коммитить ROM. Например:
 
 ```bash
@@ -51,6 +54,13 @@ java -cp target/classes ru.viise.jemuxg.app.Main "roms/sg1000/Bomb Jack (Japan).
 `--bios <path>`; если параметр не задан, эмулятор ищет `coleco.rom` рядом
 с ROM, затем `bios/coleco.rom`, `bios/colecovision.rom` и
 `roms/coleco/coleco.rom`. BIOS не входит в репозиторий.
+
+Для Game Boy загрузочный ROM DMG необязателен: без него используется
+состояние после штатной загрузки (HLE). Если нужен настоящий boot ROM,
+передайте `--bios <path>` — он должен быть ровно 256 байт; файл
+`gba_bios.bin` (16 КБ) является BIOS Game Boy Advance и не подходит.
+Также автоматически ищутся `dmg_boot.bin` / `gb_boot.bin` рядом с ROM и
+в `bios/`.
 
 Для неоднозначных файлов консоль можно указать явно:
 
@@ -98,11 +108,15 @@ java -Djava.awt.headless=true -cp target/classes ru.viise.jemuxg.app.Main --smok
 | Стрелки ↑ / ↓ | В режиме паузы: следующий / предыдущий кадр |
 | F12 | Отладочный снимок текущего кадра |
 
+На Game Boy стрелки — крестовина, Z/A/Space — A, X/S — B, Enter — Start,
+Shift/Backspace — Select.
+
 Звук выводится через `javax.sound.sampled`; при отсутствии аудиоустройства
 эмулятор продолжает работать без звука.
 
 Окно открывается в трёхкратном размере кадра консоли: NES — 768×720,
-Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576. При изменении
+Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576, Game Boy —
+480×432. При изменении
 размера окна картинка масштабируется с сохранением пропорций.
 
 ## Тесты
@@ -145,6 +159,10 @@ java -cp target/classes:target/test-classes \
   TMS9928A с VBlank → NMI, кейпад и два огня, спиннер (D7 + IRQ),
   save/restore с BIOS/картриджем/режимом контроллеров/спиннером,
   отладочные снимки и интеграционные тесты NMI/IRQ.
+- Game Boy (DMG): каркас, карта памяти и I/O, LR35902 (команды, HALT
+  bug, прерывания), картриджи MBC1/MBC2/MBC3 с RTC/MBC5, таймер,
+  PPU (фон, окно, спрайты, STAT/LYC/VBlank), APU, joypad, save/restore,
+  отладочные снимки и опциональные тесты Blargg ROM и игр.
 - Z80: набор команд, флаги, такты, прерывания, все префиксы и
   опциональный харнесс для zexdoc/zexall.
 
@@ -234,6 +252,45 @@ vram.bin, registers.txt, hashes.txt, meta.json). Подробный план —
 - save/restore проверяет BIOS и картридж по размеру и имени, не по хэшу;
 - в UI нет хоткея сохранения/загрузки состояния.
 
+## Game Boy (DMG)
+
+Провайдер `gameboy`, слот 0 — картридж `.gb` от 32 КБ до 8 МБ кратно
+16 КБ, слот 1 — необязательный загрузочный ROM DMG ровно 256 байт.
+Без загрузочного ROM машина стартует из HLE-состояния после штатной
+загрузки (PC=`$0100`, регистры и видеорегистры DMG). Память: ROM
+`$0000–$7FFF`, VRAM 8 КБ `$8000–$9FFF`, внешняя RAM `$A000–$BFFF`,
+WRAM 8 КБ `$C000–$DFFF`, echo RAM, OAM 160 байт, HRAM 127 байт, IE
+`$FFFF`. Прерывания: VBlank `$0040`, STAT `$0048`, Timer `$0050`, Serial
+`$0058`, Joypad `$0060`.
+
+Процессор Sharp LR35902 работает на 4 194 304 Гц: все опкоды и префикс
+CB, DAA, HALT/HALT bug, EI-задержка, STOP как 2-байтовый NOP. Таймер
+DIV/TIMA/TMA/TAC с перезагрузкой из TMA и прерыванием, PPU 160×144 с
+фоном, окном, спрайтами 8×8/8×16, приоритетами, BGP/OBP0/OBP1,
+OAM DMA и STAT/LYC/VBlank, APU с двумя pulse-каналами, wave, noise и
+микшированием в 44,1 кГц, joypad через `$FF00`. Картриджи: ROM-only,
+MBC1, MBC2, MBC3 (RAM-банки и RTC-регистры с защёлкой, halt и carry) и
+MBC5. Машина поддерживает save/restore (CPU, WRAM, VRAM, OAM, HRAM,
+PPU, таймер, APU, joypad, позицию в кадре, маппер, RAM и RTC, картридж
+и boot ROM по имени/размеру). F12 пишет снимок в
+`debug/<rom>/frame-N/`: screenshot.png, framebuffer.argb/idx, wram.bin,
+vram.bin, oam.bin, hram.bin, cart-ram.bin, registers.txt, hashes.txt,
+meta.json. Подробный план — `todos/TODO-GAMEBOY.md`.
+
+Ограничения Game Boy:
+
+- только DMG; Game Boy Color (`.gbc`), SGB, двойная скорость и CGB-регистры
+  не поддерживаются;
+- PPU/APU не полностью цикл-точны на уровне отдельных клоков: режим 3
+  фиксированной длины, часть редких OAM/STAT quirks и точные тайминги APU
+  (sweep/length/envelope) упрощены — Blargg `dmg_sound` и `oam_bug`
+  проходят не полностью, при этом `cpu_instrs`, `instr_timing`,
+  `mem_timing` и `halt_bug` проходят;
+- нет link cable / последовательного многопользовательского режима;
+- нет постоянных `.sav`-файлов батарейной RAM и RTC на хосте;
+- save/restore проверяет картридж и boot ROM по размеру и имени, не по хэшу;
+- загрузочный ROM DMG в поставку не входит.
+
 ## Отладка
 
 F10 включает режим паузы. В нём стрелка вверх выполняет один кадр вперёд,
@@ -267,6 +324,12 @@ debug/<имя-ROM>/frame-<номер>/
 `registers.txt` (Z80, VDP, PSG, BIOS/картридж и для ColecoVision `joyMode`),
 `hashes.txt` и `meta.json`. Для ColecoVision в `meta.json` дополнительно
 пишутся `bios`, `biosSize` и `joyMode`.
+
+Для Game Boy снимок содержит `screenshot.png` 160×144, `framebuffer.argb`,
+`framebuffer.idx` (оттенки DMG 0..3), `wram.bin` (8 КБ), `vram.bin`
+(8 КБ), `oam.bin` (160 байт), `hram.bin` (127 байт), `cart-ram.bin`,
+`registers.txt` (LR35902, PPU, таймер, APU, BIOS/картридж), `hashes.txt`
+и `meta.json`.
 
 Для Atari 2600 снимок содержит:
 

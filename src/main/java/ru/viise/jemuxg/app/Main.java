@@ -144,6 +144,13 @@ public final class Main {
         if (name.endsWith(".col")) {
             return "colecovision";
         }
+        if (name.endsWith(".gb")) {
+            return "gameboy";
+        }
+        if (name.endsWith(".gbc")) {
+            throw new IllegalArgumentException(
+                    "Game Boy Color (.gbc) пока не поддерживается, доступна только DMG (.gb)");
+        }
         throw new IllegalArgumentException(
                 "Не удалось определить консоль по расширению файла: " + rom.getFileName());
     }
@@ -160,9 +167,11 @@ public final class Main {
                 "Sega SG-1000 (*.sg, *.sc)", "sg", "sc"));
         chooser.addChoosableFileFilter(new FileNameExtensionFilter(
                 "ColecoVision (*.col)", "col"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter(
+                "Game Boy (DMG) (*.gb)", "gb"));
         chooser.setFileFilter(new FileNameExtensionFilter(
-                "Все поддерживаемые ROM (*.nes, *.a26, *.sg, *.sc, *.col)",
-                "nes", "a26", "sg", "sc", "col"));
+                "Все поддерживаемые ROM (*.nes, *.a26, *.sg, *.sc, *.col, *.gb)",
+                "nes", "a26", "sg", "sc", "col", "gb"));
         if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
@@ -172,17 +181,21 @@ public final class Main {
     private static void usage() {
         System.out.println("""
                 Использование:
-                  java -cp target/classes ru.viise.jemuxg.app.Main [rom.nes|rom.a26|rom.sg|rom.sc|rom.col]
+                  java -cp target/classes ru.viise.jemuxg.app.Main [rom.nes|rom.a26|rom.sg|rom.sc|rom.col|rom.gb]
                   java -cp target/classes ru.viise.jemuxg.app.Main --rom <rom> [--console <id>] [--mapper <scheme>] [--bios <path>]
                   java -cp target/classes ru.viise.jemuxg.app.Main --console <id> <rom> [--mapper <scheme>] [--bios <path>]
                   java -cp target/classes ru.viise.jemuxg.app.Main --smoke
 
                 Консоль определяется по расширению: .nes -> nes, .a26 -> atari2600,
-                .sg/.sc -> sg1000, .col -> colecovision. Для неоднозначных файлов (.bin)
-                используйте --console <id>, например:
+                .sg/.sc -> sg1000, .col -> colecovision, .gb -> gameboy.
+                Для неоднозначных файлов (.bin) используйте --console <id>, например:
                   java -cp target/classes ru.viise.jemuxg.app.Main --console colecovision game.bin
                 Для ColecoVision нужен BIOS 8 КБ: укажите --bios <path> или положите
                 coleco.rom рядом с ROM либо в bios/coleco.rom.
+                Для Game Boy (DMG) загрузочный ROM необязателен: без него используется
+                состояние после загрузки (HLE). --bios принимает ROM DMG ровно 256 байт;
+                gba_bios.bin (16 КБ) — это BIOS Game Boy Advance, а не DMG. Также
+                можно положить dmg_boot.bin или gb_boot.bin рядом с ROM либо в bios/.
                 Схема картриджа Atari 2600 задаётся через --mapper:
                   auto (по умолчанию), 2k, 4k, f8, f6, f4, f8sc, f6sc, f4sc,
                   3f, 3e, e0, e7, fe.

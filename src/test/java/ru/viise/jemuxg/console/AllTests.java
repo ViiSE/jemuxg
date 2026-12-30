@@ -25,6 +25,17 @@ import ru.viise.jemuxg.console.colecovision.ColecoVisionInputTests;
 import ru.viise.jemuxg.console.colecovision.ColecoVisionIntegrationTests;
 import ru.viise.jemuxg.console.colecovision.ColecoVisionMemoryTests;
 import ru.viise.jemuxg.console.colecovision.ColecoVisionStateTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyApuTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyCartridgeTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyCpuTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyDebuggerTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyFrameworkTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyIntegrationTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyMemoryTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyPpuTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyRomTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyStateTests;
+import ru.viise.jemuxg.console.gameboy.GameBoyTimerInputTests;
 import ru.viise.jemuxg.console.nes.ApuTests;
 import ru.viise.jemuxg.console.nes.InputTests;
 import ru.viise.jemuxg.console.nes.MapperTests;
@@ -101,6 +112,17 @@ public final class AllTests {
         ColecoVisionStateTests.main(args);
         ColecoVisionDebuggerTests.main(args);
         ColecoVisionIntegrationTests.main(args);
+        GameBoyFrameworkTests.main(args);
+        GameBoyMemoryTests.main(args);
+        GameBoyCpuTests.main(args);
+        GameBoyCartridgeTests.main(args);
+        GameBoyTimerInputTests.main(args);
+        GameBoyPpuTests.main(args);
+        GameBoyApuTests.main(args);
+        GameBoyStateTests.main(args);
+        GameBoyDebuggerTests.main(args);
+        GameBoyIntegrationTests.main(args);
+        GameBoyRomTests.main(args);
         System.out.println("All jemuxg tests OK");
     }
 }

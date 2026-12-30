@@ -27,6 +27,7 @@ target/
 /src/test/resources/test-roms/atari/pitfall2/
 /coleco-roms/
 /bios/
+/gameboy-roms/
 
 # .idea files
 .idea/

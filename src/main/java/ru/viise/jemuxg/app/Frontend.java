@@ -95,8 +95,12 @@ public final class Frontend {
 
         media = FileMedia.open(romPath, MediaKind.CARTRIDGE);
         boolean colecovision = "colecovision".equals(consoleId);
-        biosMedia = colecovision
-                ? FileMedia.open(resolveBiosPath(romPath, biosPath), MediaKind.CARTRIDGE)
+        boolean gameboy = "gameboy".equals(consoleId);
+        Path resolvedBios = colecovision
+                ? resolveBiosPath(romPath, biosPath)
+                : gameboy ? resolveGameBoyBiosPath(romPath, biosPath) : null;
+        biosMedia = resolvedBios != null
+                ? FileMedia.open(resolvedBios, MediaKind.CARTRIDGE)
                 : null;
         ConsoleConfig config = mapperName == null || mapperName.isBlank()
                 ? ConsoleConfig.empty()
@@ -259,6 +263,44 @@ public final class Frontend {
         throw new IOException(
                 "BIOS ColecoVision не найден: укажите --bios <path> "
                         + "или положите coleco.rom в bios/coleco.rom");
+    }
+
+    /**
+     * Ищет необязательный загрузочный ROM DMG (ровно 256 байт).
+     * Возвращает {@code null}, если его нет: тогда используется HLE-состояние
+     * после загрузки.
+     */
+    private static Path resolveGameBoyBiosPath(Path romPath, Path biosPath) throws IOException {
+        if (biosPath != null) {
+            if (!Files.isRegularFile(biosPath) || !Files.isReadable(biosPath)) {
+                throw new IOException("Загрузочный ROM Game Boy не найден или недоступен: " + biosPath);
+            }
+            long size = Files.size(biosPath);
+            if (size != 256) {
+                throw new IOException(
+                        "Загрузочный ROM Game Boy DMG должен быть ровно 256 байт, а файл "
+                                + biosPath + " имеет размер " + size + " байт. "
+                                + "gba_bios.bin (16 КБ) — это BIOS Game Boy Advance, а не DMG; "
+                                + "он не подходит. Уберите --bios, чтобы играть без загрузочного ROM.");
+            }
+            return biosPath;
+        }
+        List<Path> candidates = new ArrayList<>();
+        Path parent = romPath.getParent();
+        if (parent != null) {
+            candidates.add(parent.resolve("dmg_boot.bin"));
+            candidates.add(parent.resolve("gb_boot.bin"));
+        }
+        candidates.add(Path.of("bios", "dmg_boot.bin"));
+        candidates.add(Path.of("bios", "gb_boot.bin"));
+        candidates.add(Path.of("bios", "gb_bios.bin"));
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate) && Files.isReadable(candidate)
+                    && Files.size(candidate) == 256) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private void setPaddleFromX(int x) {
