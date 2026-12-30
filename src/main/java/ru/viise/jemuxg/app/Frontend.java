@@ -12,7 +12,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
 import javax.sound.sampled.LineUnavailableException;
@@ -54,6 +56,7 @@ public final class Frontend {
     private final SwingKeyboardPanel panel;
     private final boolean atari;
     private final FileMedia media;
+    private final FileMedia biosMedia;
     private final AutoCloseable audioCloseable;
     private final JFrame frame;
     private final Thread emulationThread;
@@ -67,25 +70,34 @@ public final class Frontend {
     private long frameIndex;
 
     public static void launch(Path romPath, String consoleId) {
-        launch(romPath, consoleId, null);
+        launch(romPath, consoleId, null, null);
     }
 
     public static void launch(Path romPath, String consoleId, String mapperName) {
+        launch(romPath, consoleId, mapperName, null);
+    }
+
+    public static void launch(Path romPath, String consoleId, String mapperName, Path biosPath) {
         SwingUtilities.invokeLater(() -> {
             try {
-                new Frontend(romPath, consoleId, mapperName).show();
+                new Frontend(romPath, consoleId, mapperName, biosPath).show();
             } catch (Exception e) {
                 showError(e);
             }
         });
     }
 
-    private Frontend(Path romPath, String consoleId, String mapperName) throws IOException {
+    private Frontend(Path romPath, String consoleId, String mapperName, Path biosPath)
+            throws IOException {
         if (!Files.isRegularFile(romPath) || !Files.isReadable(romPath)) {
             throw new IOException("ROM не найден или недоступен: " + romPath);
         }
 
         media = FileMedia.open(romPath, MediaKind.CARTRIDGE);
+        boolean colecovision = "colecovision".equals(consoleId);
+        biosMedia = colecovision
+                ? FileMedia.open(resolveBiosPath(romPath, biosPath), MediaKind.CARTRIDGE)
+                : null;
         ConsoleConfig config = mapperName == null || mapperName.isBlank()
                 ? ConsoleConfig.empty()
                 : new ConsoleConfig(Map.of("mapper", mapperName));
@@ -99,7 +111,7 @@ public final class Frontend {
         keyboard = new SwingKeyboardController(controller);
         panel = new SwingKeyboardPanel();
         atari = "atari2600".equals(consoleId);
-        controller.setPaddleMode(atari && isPaddleGame(media.name()));
+        controller.setPaddleMode((atari && isPaddleGame(media.name())) || colecovision);
 
         AudioSink audioSink;
         AutoCloseable closeable = null;
@@ -118,6 +130,9 @@ public final class Frontend {
         machine.connectController(0, controller);
         machine.connectPanel(panel);
         machine.insert(0, media);
+        if (biosMedia != null) {
+            machine.insert(1, biosMedia);
+        }
 
         frame = new JFrame("jemuxg — " + media.name());
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -218,6 +233,32 @@ public final class Frontend {
     private static boolean isPaddleGame(String romName) {
         String name = romName.toLowerCase(java.util.Locale.ROOT);
         return name.contains("kaboom");
+    }
+
+    private static Path resolveBiosPath(Path romPath, Path biosPath) throws IOException {
+        if (biosPath != null) {
+            if (!Files.isRegularFile(biosPath) || !Files.isReadable(biosPath)) {
+                throw new IOException("BIOS ColecoVision не найден или недоступен: " + biosPath);
+            }
+            return biosPath;
+        }
+        List<Path> candidates = new ArrayList<>();
+        Path parent = romPath.getParent();
+        if (parent != null) {
+            candidates.add(parent.resolve("coleco.rom"));
+            candidates.add(parent.resolve("colecovision.rom"));
+        }
+        candidates.add(Path.of("bios", "coleco.rom"));
+        candidates.add(Path.of("bios", "colecovision.rom"));
+        candidates.add(Path.of("roms", "coleco", "coleco.rom"));
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate) && Files.isReadable(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IOException(
+                "BIOS ColecoVision не найден: укажите --bios <path> "
+                        + "или положите coleco.rom в bios/coleco.rom");
     }
 
     private void setPaddleFromX(int x) {
@@ -356,6 +397,13 @@ public final class Frontend {
             media.close();
         } catch (IOException ignored) {
             // Файл уже мог быть закрыт.
+        }
+        if (biosMedia != null) {
+            try {
+                biosMedia.close();
+            } catch (IOException ignored) {
+                // Файл уже мог быть закрыт.
+            }
         }
 
         frame.dispose();

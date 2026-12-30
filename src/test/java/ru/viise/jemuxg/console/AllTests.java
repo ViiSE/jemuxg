@@ -1,4 +1,4 @@
-package ru.viise.jemuxg.console.nes;
+package ru.viise.jemuxg.console;
 
 import ru.viise.jemuxg.console.atari2600.Atari2600BusTests;
 import ru.viise.jemuxg.console.atari2600.AtariBankedCartridgeTests;
@@ -19,6 +19,17 @@ import ru.viise.jemuxg.console.atari2600.AtariRiotTimerTests;
 import ru.viise.jemuxg.console.atari2600.AtariStateTests;
 import ru.viise.jemuxg.console.atari2600.AtariTiaAudioTests;
 import ru.viise.jemuxg.console.atari2600.AtariTiaTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionDebuggerTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionFrameworkTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionInputTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionIntegrationTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionMemoryTests;
+import ru.viise.jemuxg.console.colecovision.ColecoVisionStateTests;
+import ru.viise.jemuxg.console.nes.ApuTests;
+import ru.viise.jemuxg.console.nes.InputTests;
+import ru.viise.jemuxg.console.nes.MapperTests;
+import ru.viise.jemuxg.console.nes.PpuTests;
+import ru.viise.jemuxg.console.nes.TestRomTests;
 import ru.viise.jemuxg.console.sg1000.Sg1000DebuggerTests;
 import ru.viise.jemuxg.console.sg1000.Sg1000FrameworkTests;
 import ru.viise.jemuxg.console.sg1000.Sg1000InputTests;
@@ -32,7 +43,7 @@ import ru.viise.jemuxg.hardware.cpu.z80.Z80ZexTests;
 import ru.viise.jemuxg.hardware.video.tms9918.Tms9918Tests;
 
 /**
- * Запуск всех контрактных тестов и тестовых ROM одной командой.
+ * Запуск всех контрактных тестов и тестовых ROM всех консолей одной командой.
  */
 public final class AllTests {
 
@@ -84,6 +95,12 @@ public final class AllTests {
         Sg1000DebuggerTests.main(args);
         Sg1000IntegrationTests.main(args);
         Sg1000RomTests.main(args);
+        ColecoVisionFrameworkTests.main(args);
+        ColecoVisionMemoryTests.main(args);
+        ColecoVisionInputTests.main(args);
+        ColecoVisionStateTests.main(args);
+        ColecoVisionDebuggerTests.main(args);
+        ColecoVisionIntegrationTests.main(args);
         System.out.println("All jemuxg tests OK");
     }
 }

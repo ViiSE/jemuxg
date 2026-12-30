@@ -5,13 +5,16 @@ import java.awt.event.KeyEvent;
 import java.util.Map;
 import java.util.Objects;
 import ru.viise.jemuxg.api.hardware.Button;
+import ru.viise.jemuxg.api.hardware.KeypadKey;
 import ru.viise.jemuxg.core.input.SimpleController;
 
 /**
- * Клавиатура как геймпад.
+ * Клавиатура для контроллера.
  * <p>
- * Стрелки — крестовина, Z/A/Space — A (на Atari 2600 — fire),
- * X/S — B, Enter — Start, Shift/Backspace — Select.
+ * Стрелки - джойстик, Z/A/Space - A (на Atari 2600 - fire),
+ * X/S - B, Enter - Start, Shift/Backspace - Select.
+ * Цифры 0-9 (верхний ряд и numpad) - клавиатура ColecoVision,
+ * numpad * - «*», numpad + - «#».</p>
  */
 public final class SwingKeyboardController extends KeyAdapter {
 
@@ -28,6 +31,30 @@ public final class SwingKeyboardController extends KeyAdapter {
             Map.entry(KeyEvent.VK_ENTER, Button.START),
             Map.entry(KeyEvent.VK_SHIFT, Button.SELECT),
             Map.entry(KeyEvent.VK_BACK_SPACE, Button.SELECT));
+
+    private static final Map<Integer, KeypadKey> KEYPAD_BINDINGS = Map.ofEntries(
+            Map.entry(KeyEvent.VK_0, KeypadKey.KEY_0),
+            Map.entry(KeyEvent.VK_1, KeypadKey.KEY_1),
+            Map.entry(KeyEvent.VK_2, KeypadKey.KEY_2),
+            Map.entry(KeyEvent.VK_3, KeypadKey.KEY_3),
+            Map.entry(KeyEvent.VK_4, KeypadKey.KEY_4),
+            Map.entry(KeyEvent.VK_5, KeypadKey.KEY_5),
+            Map.entry(KeyEvent.VK_6, KeypadKey.KEY_6),
+            Map.entry(KeyEvent.VK_7, KeypadKey.KEY_7),
+            Map.entry(KeyEvent.VK_8, KeypadKey.KEY_8),
+            Map.entry(KeyEvent.VK_9, KeypadKey.KEY_9),
+            Map.entry(KeyEvent.VK_NUMPAD0, KeypadKey.KEY_0),
+            Map.entry(KeyEvent.VK_NUMPAD1, KeypadKey.KEY_1),
+            Map.entry(KeyEvent.VK_NUMPAD2, KeypadKey.KEY_2),
+            Map.entry(KeyEvent.VK_NUMPAD3, KeypadKey.KEY_3),
+            Map.entry(KeyEvent.VK_NUMPAD4, KeypadKey.KEY_4),
+            Map.entry(KeyEvent.VK_NUMPAD5, KeypadKey.KEY_5),
+            Map.entry(KeyEvent.VK_NUMPAD6, KeypadKey.KEY_6),
+            Map.entry(KeyEvent.VK_NUMPAD7, KeypadKey.KEY_7),
+            Map.entry(KeyEvent.VK_NUMPAD8, KeypadKey.KEY_8),
+            Map.entry(KeyEvent.VK_NUMPAD9, KeypadKey.KEY_9),
+            Map.entry(KeyEvent.VK_MULTIPLY, KeypadKey.STAR),
+            Map.entry(KeyEvent.VK_ADD, KeypadKey.HASH));
 
     private final SimpleController controller;
 
@@ -50,48 +77,58 @@ public final class SwingKeyboardController extends KeyAdapter {
     }
 
     /**
-     * Обрабатывает нажатие клавиши без AWT-события.
+     * Обрабатывает нажатие клавиши для AWT-событий.
      *
-     * @return {@code true}, если клавиша привязана к кнопке контроллера
+     * @return {@code true}, если клавиша привязана к контроллеру
      */
     public boolean handleKeyPressed(int keyCode) {
         Button button = BINDINGS.get(keyCode);
-        if (button == null) {
-            return false;
+        if (button != null) {
+            controller.press(button);
+            return true;
         }
-        controller.press(button);
-        return true;
+        KeypadKey key = KEYPAD_BINDINGS.get(keyCode);
+        if (key != null) {
+            controller.pressKey(key);
+            return true;
+        }
+        return false;
     }
 
     /**
-     * Обрабатывает отпускание клавиши без AWT-события.
+     * Обрабатывает отпускание клавиши для AWT-событий.
      *
-     * @return {@code true}, если клавиша привязана к кнопке контроллера
+     * @return {@code true}, если клавиша привязана к контроллеру
      */
     public boolean handleKeyReleased(int keyCode) {
         Button button = BINDINGS.get(keyCode);
-        if (button == null) {
-            return false;
+        if (button != null) {
+            controller.release(button);
+            return true;
         }
-        controller.release(button);
-        return true;
+        KeypadKey key = KEYPAD_BINDINGS.get(keyCode);
+        if (key != null) {
+            controller.releaseKey(key);
+            return true;
+        }
+        return false;
     }
 
     /**
-     * Сбросить все кнопки, например при потере фокуса окном.
+     * Сбрасывает все нажатые клавиши и кнопки.
      */
     public void releaseAll() {
         controller.releaseAll();
     }
 
     /**
-     * Двигает аналоговую ручку paddle, пока удерживаются стрелки
+     * Двигает положение paddle, если удерживаются стрелки
      * влево/вправо. Вызывается из цикла эмуляции перед кадром.
      */
     public void advancePaddle() {
         int delta = 0;
-        // На реальном paddle увеличение сопротивления соответствует
-        // повороту влево; игра переводит его в движение платформы вправо.
+        // На реальном paddle увеличивать позицию соответствовало
+        // движению влево; для спиннера это направление вправо.
         if (controller.pressed(Button.LEFT)) {
             delta += 16;
         }

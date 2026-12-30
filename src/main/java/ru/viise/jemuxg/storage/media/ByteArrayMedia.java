@@ -47,4 +47,12 @@ public final class ByteArrayMedia implements Media {
         System.arraycopy(data, (int) offset, destination, destinationOffset, count);
         return count;
     }
+
+    @Override
+    public int readByte(long offset) {
+        if (offset < 0 || offset >= data.length) {
+            return -1;
+        }
+        return data[(int) offset] & 0xFF;
+    }
 }

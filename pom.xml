@@ -48,7 +48,7 @@
                             <goal>java</goal>
                         </goals>
                         <configuration>
-                            <mainClass>ru.viise.jemuxg.console.nes.AllTests</mainClass>
+                            <mainClass>ru.viise.jemuxg.console.AllTests</mainClass>
                             <classpathScope>test</classpathScope>
                         </configuration>
                     </execution>

@@ -11,6 +11,8 @@
 - [x] **Sega SG-1000** — Z80, TMS9918A, SN76489, ввод, save/restore,
   отладка; запуск проверен на Bomb Jack, H.E.R.O., Flicky, Girl's Garden,
   Monaco GP, Zaxxon, Q-bert и Hustle Chumy.
+- [x] **ColecoVision** — Z80, TMS9928A (VBlank → NMI), SN76489, BIOS,
+  картриджи, кейпад и спиннер контроллеров, save/restore, отладка.
 
 ## Принципы приоритезации
 
@@ -196,7 +198,10 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 - [x] Sega SG-1000: полная интеграция, save/restore, отладка и запуск
       игр (Bomb Jack, H.E.R.O., Flicky, Girl's Garden, Monaco GP, Zaxxon,
       Q-bert, Hustle Chumy; остальные требуют ROM).
-- [ ] ColecoVision: BIOS, кейпад, спиннер, save/restore.
+- [x] ColecoVision: BIOS-слот 8 КБ, картриджи 8–32 КБ, карта памяти
+      `$0000–$1FFF`/`$6000–$7FFF`/`$8000–$FFFF`, VDP на `$A0–$BF`,
+      VBlank → NMI `$0066`, PSG на `$E0–$FF`, кейпад и джойстики
+      контроллеров, спиннер (D7 + IRQ `$0038`), save/restore, `ColecoVisionDebugger`.
 
 ### Этап 2. Портативные и Sega (ориентир: 1–2 месяца)
 
@@ -228,9 +233,10 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 
 ## Ближайший шаг
 
-Начать с **Sega SG-1000**, сразу за ним **ColecoVision**: это даёт
-Z80 + TMS9918 + SN76489 и фундамент для SMS, Game Gear, MSX и звуковой
-части Genesis/Neo Geo.
+Этап 1 закрыт: **Sega SG-1000** и **ColecoVision** готовы, общий
+фундамент Z80 + TMS9918/9928 + SN76489 теперь используется дальше.
+Следующим шагом идут **Game Boy** и **SMS/Game Gear**: VDP mode 4
+опирается на уже готовые Z80 и PSG.
 
 Альтернативы:
 

@@ -4,10 +4,11 @@
 
 # jemuxg
 
-Эмулятор старых консолей. Реализованы NES, Atari 2600 и Sega SG-1000.
-Для SG-1000 поддерживаются NTSC-картриджи `.sg`/`.sc`; запуск проверен
-на Bomb Jack, H.E.R.O., Flicky, Girl's Garden, Monaco GP, Zaxxon, Q-bert
-и Hustle Chumy.
+Эмулятор старых консолей. Реализованы NES, Atari 2600, Sega SG-1000 и
+ColecoVision. Для SG-1000 поддерживаются NTSC-картриджи `.sg`/`.sc`;
+запуск проверен на Bomb Jack, H.E.R.O., Flicky, Girl's Garden, Monaco GP,
+Zaxxon, Q-bert и Hustle Chumy. Для ColecoVision поддерживаются картриджи
+`.col` и BIOS 8 КБ.
 
 ## Сборка
 
@@ -26,29 +27,37 @@ java -cp target/classes ru.viise.jemuxg.app.Main
 ```
 
 Можно передать ROM сразу. Консоль определяется по расширению:
-`.nes` → NES, `.a26` → Atari 2600, `.sg`/`.sc` → Sega SG-1000.
+`.nes` → NES, `.a26` → Atari 2600, `.sg`/`.sc` → Sega SG-1000,
+`.col` → ColecoVision.
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main game.nes
 java -cp target/classes ru.viise.jemuxg.app.Main game.a26
 java -cp target/classes ru.viise.jemuxg.app.Main game.sg
+java -cp target/classes ru.viise.jemuxg.app.Main game.col --bios coleco.rom
 # или
 java -cp target/classes ru.viise.jemuxg.app.Main --rom game.nes
 ```
 
-Локальную коллекцию удобно держать в `roms/nes`, `roms/atari2600` и
-`roms/sg1000` — папка `roms/` исключена из git, чтобы не коммитить ROM.
-Например:
+Локальную коллекцию удобно держать в `roms/nes`, `roms/atari2600`,
+`roms/sg1000` и `roms/colecovision` — папка `roms/` исключена из git,
+чтобы не коммитить ROM. Например:
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main "roms/sg1000/Bomb Jack (Japan).sg"
 ```
+
+Для ColecoVision нужен BIOS-файл ровно 8 КБ. Его можно передать через
+`--bios <path>`; если параметр не задан, эмулятор ищет `coleco.rom` рядом
+с ROM, затем `bios/coleco.rom`, `bios/colecovision.rom` и
+`roms/coleco/coleco.rom`. BIOS не входит в репозиторий.
 
 Для неоднозначных файлов консоль можно указать явно:
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main --console atari2600 game.bin
 java -cp target/classes ru.viise.jemuxg.app.Main --console sg1000 game.bin
+java -cp target/classes ru.viise.jemuxg.app.Main --console colecovision --bios coleco.rom game.bin
 ```
 
 Схему картриджа Atari 2600 можно задать явно:
@@ -74,11 +83,13 @@ java -Djava.awt.headless=true -cp target/classes ru.viise.jemuxg.app.Main --smok
 
 | Клавиша | Кнопка |
 | --- | --- |
-| Стрелки | Крестовина / джойстик / paddle |
-| Z / A / Space | A (на Atari 2600 — fire) |
-| X / S | B |
+| Стрелки | Крестовина / джойстик / paddle; на ColecoVision также спиннер |
+| Z / A / Space | A (на Atari 2600 — fire; на ColecoVision — левая кнопка огня) |
+| X / S | B (на ColecoVision — правая кнопка огня) |
 | Enter | Start |
 | Shift / Backspace | Select |
+| 0–9 (верхний ряд и numpad) | ColecoVision: кейпад 0–9 |
+| Numpad * / + | ColecoVision: кейпад `*` / `#` |
 | Мышь / трекпад | Atari 2600: paddle; ЛКМ — fire и перетаскивание paddle |
 | F2 | Atari 2600 и SG-1000: Reset |
 | F3 | Atari 2600: Select |
@@ -91,8 +102,8 @@ java -Djava.awt.headless=true -cp target/classes ru.viise.jemuxg.app.Main --smok
 эмулятор продолжает работать без звука.
 
 Окно открывается в трёхкратном размере кадра консоли: NES — 768×720,
-Atari 2600 — 480×576, Sega SG-1000 — 768×576. При изменении размера окна
-картинка масштабируется с сохранением пропорций.
+Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576. При изменении
+размера окна картинка масштабируется с сохранением пропорций.
 
 ## Тесты
 
@@ -108,7 +119,7 @@ JAVA_HOME=/path/to/temurin-25 mvn test
 ```bash
 JAVA_HOME=/path/to/temurin-25 mvn -q -B test-compile
 java -cp target/classes:target/test-classes \
-  ru.viise.jemuxg.console.nes.AllTests
+  ru.viise.jemuxg.console.AllTests
 ```
 
 Набор включает:
@@ -130,6 +141,10 @@ java -cp target/classes:target/test-classes \
   (три тона, шум, громкость, save/restore), ввод P1/P2/Reset,
   save/restore машины, отладочные снимки, синтетический интеграционный
   тест и опциональный smoke реальных ROM.
+- ColecoVision: BIOS-слот и картриджи 8–32 КБ, карта памяти и портов,
+  TMS9928A с VBlank → NMI, кейпад и два огня, спиннер (D7 + IRQ),
+  save/restore с BIOS/картриджем/режимом контроллеров/спиннером,
+  отладочные снимки и интеграционные тесты NMI/IRQ.
 - Z80: набор команд, флаги, такты, прерывания, все префиксы и
   опциональный харнесс для zexdoc/zexall.
 
@@ -182,6 +197,43 @@ Girl's Garden, Monaco GP, Zaxxon, Q-bert и Hustle Chumy; другие игры
 - эталонные скриншоты автоматизированы только для синтетического ROM и
   smoke-тестов семи игр.
 
+## ColecoVision
+
+Каркас консоли: провайдер `colecovision`, два порта контроллеров, слот 0 —
+картридж `.col` 8–32 КБ кратно 8 КБ, слот 1 — BIOS ровно 8 КБ (`.rom`/`.bin`
+через `--bios` или автопоиск `coleco.rom`). Память: BIOS
+`$0000–$1FFF`, RAM 1 КБ в `$6000–$63FF` с зеркалами до `$7FFF`, картридж
+`$8000–$FFFF`, остальное читается как `$FF`. Видео — TMS9928A:
+порты `$A0–$BF` с зеркалами (чётные — данные, нечётные — управление/статус),
+16 КБ VRAM и все режимы TMS9918; VBlank подключён ко входу NMI Z80
+(вектор `$0066`), чтение статуса VDP сбрасывает линию INT. Звук — SN76489A
+на портах `$E0–$FF` (запись). Ввод: запись в `$80–$9F` переключает
+контроллеры в режим кейпада, в `$C0–$DF` — в режим джойстика; чтение
+`$E0–$FF` выбирает контроллер 1/2 битом 1. Кейпад отдаёт коды 12 клавиш
+(0–9, `*`, `#`), джойстик — направления и кнопку A, кнопка B работает в
+режиме кейпада. Спиннер эмулируется через `PaddleController` в режиме
+`paddleMode`: движение положения 0..1000 порождает импульсы D7 (~500 мкс)
+и маскируемый IRQ (~11 мкс), как у Super Action Controller. Машина
+поддерживает полный save/restore (CPU, RAM, VDP, PSG, BIOS, картридж,
+режим контроллеров, таймеры спиннера, позиция в кадре, линия NMI), поэтому
+F10/↑/↓ работают и для ColecoVision. F12 пишет снимок в
+`debug/<rom>/frame-N/` (screenshot.png, framebuffer.argb/idx, ram.bin,
+vram.bin, registers.txt, hashes.txt, meta.json). Подробный план —
+`todos/TODO-COLECOVISION.md`.
+
+Ограничения ColecoVision:
+
+- только NTSC;
+- поддерживаются только линейные картриджи 8–32 КБ (нет Megacart/SGM и
+  других банк-переключаемых схем);
+- BIOS не входит в поставку — нужен внешний файл 8 КБ;
+- кейпад и базовый спиннер есть, но дополнительные кнопки/слайдеры
+  Super Action Controller, Driving Controller и Roller Controller не
+  эмулируются;
+- линия PSG READY (WAIT Z80) не моделируется;
+- save/restore проверяет BIOS и картридж по размеру и имени, не по хэшу;
+- в UI нет хоткея сохранения/загрузки состояния.
+
 ## Отладка
 
 F10 включает режим паузы. В нём стрелка вверх выполняет один кадр вперёд,
@@ -209,6 +261,12 @@ debug/<имя-ROM>/frame-<номер>/
 
 `framebuffer.idx` удобно сравнивать с эталонным эмулятором: он не зависит
 от RGB-палитры и различий в цветовых каналах.
+
+Для SG-1000 и ColecoVision снимок содержит `screenshot.png` 256×192,
+`framebuffer.argb`, `framebuffer.idx`, `ram.bin` (1 КБ), `vram.bin` (16 КБ),
+`registers.txt` (Z80, VDP, PSG, BIOS/картридж и для ColecoVision `joyMode`),
+`hashes.txt` и `meta.json`. Для ColecoVision в `meta.json` дополнительно
+пишутся `bios`, `biosSize` и `joyMode`.
 
 Для Atari 2600 снимок содержит:
 

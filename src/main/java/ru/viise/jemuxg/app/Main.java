@@ -77,13 +77,14 @@ public final class Main {
             return;
         }
 
-        Frontend.launch(rom, consoleId, request.mapper());
+        Frontend.launch(rom, consoleId, request.mapper(), request.bios());
     }
 
     private static LaunchRequest parseRequest(String[] args) {
         String consoleId = null;
         String mapper = null;
         Path rom = null;
+        Path bios = null;
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -111,6 +112,14 @@ public final class Main {
                 rom = Path.of(args[i]);
                 continue;
             }
+            if ("--bios".equals(arg)) {
+                if (++i >= args.length || bios != null) {
+                    usage();
+                    return null;
+                }
+                bios = Path.of(args[i]);
+                continue;
+            }
             if (arg.startsWith("--") || rom != null) {
                 usage();
                 return null;
@@ -118,7 +127,7 @@ public final class Main {
             rom = Path.of(arg);
         }
 
-        return new LaunchRequest(rom, consoleId, mapper);
+        return new LaunchRequest(rom, consoleId, mapper, bios);
     }
 
     private static String consoleFor(Path rom) {
@@ -131,6 +140,9 @@ public final class Main {
         }
         if (name.endsWith(".sg") || name.endsWith(".sc")) {
             return "sg1000";
+        }
+        if (name.endsWith(".col")) {
+            return "colecovision";
         }
         throw new IllegalArgumentException(
                 "Не удалось определить консоль по расширению файла: " + rom.getFileName());
@@ -146,9 +158,11 @@ public final class Main {
                 "NES (*.nes)", "nes"));
         chooser.addChoosableFileFilter(new FileNameExtensionFilter(
                 "Sega SG-1000 (*.sg, *.sc)", "sg", "sc"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter(
+                "ColecoVision (*.col)", "col"));
         chooser.setFileFilter(new FileNameExtensionFilter(
-                "Все поддерживаемые ROM (*.nes, *.a26, *.sg, *.sc)",
-                "nes", "a26", "sg", "sc"));
+                "Все поддерживаемые ROM (*.nes, *.a26, *.sg, *.sc, *.col)",
+                "nes", "a26", "sg", "sc", "col"));
         if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
@@ -158,22 +172,24 @@ public final class Main {
     private static void usage() {
         System.out.println("""
                 Использование:
-                  java -cp target/classes ru.viise.jemuxg.app.Main [rom.nes|rom.a26|rom.sg|rom.sc]
-                  java -cp target/classes ru.viise.jemuxg.app.Main --rom <rom> [--console <id>] [--mapper <scheme>]
-                  java -cp target/classes ru.viise.jemuxg.app.Main --console <id> <rom> [--mapper <scheme>]
+                  java -cp target/classes ru.viise.jemuxg.app.Main [rom.nes|rom.a26|rom.sg|rom.sc|rom.col]
+                  java -cp target/classes ru.viise.jemuxg.app.Main --rom <rom> [--console <id>] [--mapper <scheme>] [--bios <path>]
+                  java -cp target/classes ru.viise.jemuxg.app.Main --console <id> <rom> [--mapper <scheme>] [--bios <path>]
                   java -cp target/classes ru.viise.jemuxg.app.Main --smoke
 
                 Консоль определяется по расширению: .nes -> nes, .a26 -> atari2600,
-                .sg/.sc -> sg1000. Для неоднозначных файлов (.bin) используйте
-                --console <id>, например:
-                  java -cp target/classes ru.viise.jemuxg.app.Main --console sg1000 game.bin
+                .sg/.sc -> sg1000, .col -> colecovision. Для неоднозначных файлов (.bin)
+                используйте --console <id>, например:
+                  java -cp target/classes ru.viise.jemuxg.app.Main --console colecovision game.bin
+                Для ColecoVision нужен BIOS 8 КБ: укажите --bios <path> или положите
+                coleco.rom рядом с ROM либо в bios/coleco.rom.
                 Схема картриджа Atari 2600 задаётся через --mapper:
                   auto (по умолчанию), 2k, 4k, f8, f6, f4, f8sc, f6sc, f4sc,
                   3f, 3e, e0, e7, fe.
                 """);
     }
 
-    private record LaunchRequest(Path rom, String consoleId, String mapper) {
+    private record LaunchRequest(Path rom, String consoleId, String mapper, Path bios) {
     }
 
     private static void smoke() {

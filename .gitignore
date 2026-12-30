@@ -25,6 +25,8 @@ target/
 # local ROM collection
 /roms/
 /src/test/resources/test-roms/atari/pitfall2/
+/coleco-roms/
+/bios/
 
 # .idea files
 .idea/
