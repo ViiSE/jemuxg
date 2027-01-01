@@ -9,5 +9,6 @@ public enum PanelSwitch {
     COLOR,
     DIFFICULTY_LEFT,
     DIFFICULTY_RIGHT,
-    TV_TYPE
+    TV_TYPE,
+    PAUSE
 }

@@ -41,6 +41,12 @@ import ru.viise.jemuxg.console.gameboycolor.GameBoyColorMemoryTests;
 import ru.viise.jemuxg.console.gameboycolor.GameBoyColorPpuTests;
 import ru.viise.jemuxg.console.gameboycolor.GameBoyColorRomTests;
 import ru.viise.jemuxg.console.gameboycolor.GameBoyColorStateTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemFrameworkTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemInputTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemMemoryTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemRomTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemStateTests;
+import ru.viise.jemuxg.console.mastersystem.MasterSystemVdpTests;
 import ru.viise.jemuxg.console.nes.ApuTests;
 import ru.viise.jemuxg.console.nes.InputTests;
 import ru.viise.jemuxg.console.nes.MapperTests;
@@ -133,6 +139,12 @@ public final class AllTests {
         GameBoyColorPpuTests.main(args);
         GameBoyColorStateTests.main(args);
         GameBoyColorRomTests.main(args);
+        MasterSystemFrameworkTests.main(args);
+        MasterSystemMemoryTests.main(args);
+        MasterSystemVdpTests.main(args);
+        MasterSystemInputTests.main(args);
+        MasterSystemStateTests.main(args);
+        MasterSystemRomTests.main(args);
         System.out.println("All jemuxg tests OK");
     }
 }

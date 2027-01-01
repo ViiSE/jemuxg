@@ -29,6 +29,8 @@ target/
 /bios/
 /gameboy-roms/
 /gbc-roms/
+/sms-roms/
+/atari-roms/
 
 # .idea files
 .idea/

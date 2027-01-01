@@ -19,6 +19,10 @@
   атрибуты, HDMA/GDMA, двойная скорость, CGB boot ROM/HLE, save/restore,
   отладка; проверено на Zelda DX, Pokémon Crystal, SMB Deluxe, Tetris DX,
   Wario Land 3.
+- [x] **Sega Master System (SMS)** — Z80, VDP Mode 4 (CRAM, спрайты,
+  скролл, line IRQ), Sega mapper и RAM, BIOS 8 КБ, два контроллера,
+  Pause → NMI, SN76489, save/restore, отладка; проверено на OutRun,
+  Phantasy Star, Sonic, Streets of Rage, SMSTestSuite.
 
 ## Принципы приоритезации
 
@@ -215,7 +219,9 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
       joypad, save/restore, отладка; `.gb`.
 - [x] Game Boy Color (CGB): банки WRAM/VRAM, палитры и атрибуты,
       HDMA/GDMA, двойная скорость, CGB boot ROM/HLE, save/restore; `.gbc`.
-- [ ] SMS/Game Gear: VDP mode 4, мапперы, Pause/NMI.
+- [x] Sega Master System (SMS): VDP mode 4, Sega mapper, BIOS, Pause/NMI,
+      save/restore, отладка; `.sms`.
+- [ ] Sega Game Gear: 160×144, стартовый экран, стерео-выход.
 
 ### Этап 3. Atari (ориентир: 2–3 месяца)
 
@@ -244,10 +250,11 @@ N64 — RSP/RDP с микрокодом, то есть фактически ну
 
 Этап 1 закрыт: **Sega SG-1000** и **ColecoVision** готовы, общий
 фундамент Z80 + TMS9918/9928 + SN76489 теперь используется дальше.
-**Game Boy (DMG)** и **Game Boy Color** также готовы: LR35902, PPU, APU,
-таймер, MBC1/2/3 (RTC)/5, банки и палитры CGB, HDMA/GDMA, двойная скорость,
-save/restore и отладка. Следующий шаг — **SMS/Game Gear**: VDP mode 4
-опирается на уже готовые Z80 и PSG.
+**Game Boy (DMG)**, **Game Boy Color** и **Sega Master System** также
+готовы: LR35902/PPU/APU, банки и палитры CGB, HDMA/GDMA, двойная скорость,
+VDP SMS Mode 4, Sega mapper, BIOS, Pause/NMI, save/restore и отладка.
+Следующий шаг — **Sega Game Gear** и Atari 7800/5200 на уже готовых
+компонентах.
 
 Альтернативы:
 

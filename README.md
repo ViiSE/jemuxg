@@ -5,13 +5,15 @@
 # jemuxg
 
 Эмулятор старых консолей. Реализованы NES, Atari 2600, Sega SG-1000,
-ColecoVision, Game Boy (DMG) и Game Boy Color (CGB). Для SG-1000
+ColecoVision, Game Boy (DMG), Game Boy Color (CGB) и Sega Master System
+(SMS). Для SG-1000
 поддерживаются NTSC-картриджи `.sg`/`.sc`; запуск проверен на Bomb Jack,
 H.E.R.O., Flicky, Girl's Garden, Monaco GP, Zaxxon, Q-bert и Hustle Chumy.
 Для ColecoVision поддерживаются картриджи `.col` и BIOS 8 КБ. Для Game Boy
 поддерживаются картриджи `.gb` с MBC1/2/3 (включая RTC) и MBC5; для Game
 Boy Color — `.gbc` с цветными палитрами, банками VRAM/WRAM, HDMA/GDMA и
-двойной скоростью.
+двойной скоростью; для Sega Master System — `.sms` с VDP Mode 4, Sega
+mapper и BIOS 8 КБ.
 
 ## Сборка
 
@@ -31,7 +33,8 @@ java -cp target/classes ru.viise.jemuxg.app.Main
 
 Можно передать ROM сразу. Консоль определяется по расширению:
 `.nes` → NES, `.a26` → Atari 2600, `.sg`/`.sc` → Sega SG-1000,
-`.col` → ColecoVision, `.gb` → Game Boy (DMG), `.gbc` → Game Boy Color.
+`.col` → ColecoVision, `.gb` → Game Boy (DMG), `.gbc` → Game Boy Color,
+`.sms` → Sega Master System.
 
 ```bash
 java -cp target/classes ru.viise.jemuxg.app.Main game.nes
@@ -40,12 +43,13 @@ java -cp target/classes ru.viise.jemuxg.app.Main game.sg
 java -cp target/classes ru.viise.jemuxg.app.Main game.col --bios coleco.rom
 java -cp target/classes ru.viise.jemuxg.app.Main game.gb
 java -cp target/classes ru.viise.jemuxg.app.Main game.gbc
+java -cp target/classes ru.viise.jemuxg.app.Main game.sms
 # или
 java -cp target/classes ru.viise.jemuxg.app.Main --rom game.nes
 ```
 
 Локальную коллекцию удобно держать в `roms/nes`, `roms/atari2600`,
-`roms/sg1000`, `roms/colecovision`, `roms/gameboy` и `roms/gameboycolor` — папка `roms/` исключена из git,
+`roms/sg1000`, `roms/colecovision`, `roms/gameboy`, `roms/gameboycolor` и `roms/mastersystem` — папка `roms/` исключена из git,
 чтобы не коммитить ROM. Например:
 
 ```bash
@@ -68,6 +72,11 @@ java -cp target/classes ru.viise.jemuxg.app.Main "roms/sg1000/Bomb Jack (Japan).
 CGB boot ROM ровно 2304 байта (`cgb_boot.bin`), также ищутся
 `cgb_boot.bin` / `gbc_boot.bin` рядом с ROM и `bios/cgb_boot.bin`.
 Без него используется HLE-состояние. `gba_bios.bin` (16 КБ) не подходит.
+
+Для Sega Master System BIOS 8 КБ необязателен: `--bios` или автопоиск
+`sms_bios.bin`/`bios.sms` рядом с ROM, в `bios/`, а также любого файла
+`*.sms` размером 8 КБ в каталоге `bios/`. Без BIOS картридж стартует
+напрямую с `$0000`.
 
 Для неоднозначных файлов консоль можно указать явно:
 
@@ -116,14 +125,16 @@ java -Djava.awt.headless=true -cp target/classes ru.viise.jemuxg.app.Main --smok
 | F12 | Отладочный снимок текущего кадра |
 
 На Game Boy и Game Boy Color стрелки — крестовина, Z/A/Space — A, X/S — B,
-Enter — Start, Shift/Backspace — Select.
+Enter — Start, Shift/Backspace — Select. На Sega Master System стрелки —
+крестовина, Z/A/Space — кнопка 1, X/S — кнопка 2, `P` — Pause (NMI),
+`F2` — Reset.
 
 Звук выводится через `javax.sound.sampled`; при отсутствии аудиоустройства
 эмулятор продолжает работать без звука.
 
 Окно открывается в трёхкратном размере кадра консоли: NES — 768×720,
-Atari 2600 — 480×576, Sega SG-1000 и ColecoVision — 768×576, Game Boy и
-Game Boy Color — 480×432. При изменении
+Atari 2600 — 480×576, Sega SG-1000, ColecoVision и Sega Master System —
+768×576, Game Boy и Game Boy Color — 480×432. При изменении
 размера окна картинка масштабируется с сохранением пропорций.
 
 ## Тесты
@@ -173,6 +184,9 @@ java -cp target/classes:target/test-classes \
 - Game Boy Color: банки WRAM/VRAM, 15-битные BG/OBJ-палитры, атрибуты
   тайлов и спрайтов, HDMA/GDMA, STOP и двойная скорость, CGB boot ROM и
   HLE, save/restore, отладчик и опциональные тесты реальных `.gbc`-игр.
+- Sega Master System: VDP Mode 4 (CRAM, спрайты, скролл, line IRQ), Sega
+  mapper и RAM, BIOS 8 КБ, два контроллера, Pause/NMI, PSG, save/restore,
+  отладчик и опциональные smoke-тесты `.sms`-игр.
 - Z80: набор команд, флаги, такты, прерывания, все префиксы и
   опциональный харнесс для zexdoc/zexall.
 
@@ -331,6 +345,41 @@ Mario Bros. Deluxe, Tetris DX и Wario Land 3 — все загружаются 
 - save/restore проверяет картридж и boot ROM по размеру и имени, не по хэшу;
 - загрузочный ROM CGB в поставку не входит.
 
+## Sega Master System
+
+Провайдер `mastersystem`, слот 0 — картридж `.sms` (8 КБ–4 МБ; также
+поддерживаются `.bin` через `--console mastersystem` и ROM с 512-байтным
+copier-заголовком), слот 1 — необязательный BIOS ровно 8 КБ. Без BIOS
+используется HLE-загрузка картриджа с `$0000`; BIOS отображается на
+`$0000–$1FFF` и отключается битом 3 порта `$3E`.
+
+Реализовано: Z80 на 3,58 МГц, VDP SMS 315-5124 Mode 4 — 256×192, 16 КБ
+VRAM, 32 байта CRAM (2 палитры по 16 цветов, `--BBGGRR`), name table
+32×28 с 4bpp-тайлами и атрибутами flip/palette/priority, скролл X/Y,
+маска левой колонки, 64 спрайта (до 8 на строку, 8×8/8×16, zoom,
+overflow/collision), VBlank IRQ и line IRQ (R10), PSG SN76489, 8 КБ RAM
+с зеркалами, Sega mapper (`$FFFC–$FFFF`, 16-КБ банки, 2×8 КБ RAM
+картриджа с write-through в RAM), два контроллера (`$DC/$DD` и
+`$3E/$3F`), Pause → NMI через клавишу `P` (`PanelSwitch.PAUSE`),
+save/restore (CPU, RAM, VDP, CRAM, PSG, mapper/RAM, BIOS/картридж) и
+F12-отладчик. Если игра включает маску левой колонки (R0 bit5), при
+выводе во фронтенд эти 8 пикселей автоматически обрезаются, чтобы
+картинка не выглядела сдвинутой вправо; внутренний кадр VDP остаётся
+256×192. Проверено с `bios/Japanese SMS BIOS v2.1 (J) [!].sms` на
+OutRun, Phantasy Star, Sonic the Hedgehog, Streets of Rage и
+SMSTestSuite. Подробный план — `todos/TODO-MASTER-SYSTEM.md`.
+
+Ограничения Sega Master System:
+
+- TMS-режимы 0–3 (совместимость с SG-1000) пока не реализованы;
+- только NTSC, без PAL/SECAM;
+- нет FM-модуля YM2413, light gun, 3D-очков, paddle/Sports Pad;
+- Codemasters и другие не-Sega mapper не поддерживаются;
+- точные тайминги VDP упрощены; определение модели/региона в
+  SMSTestSuite не полностью точное;
+- Game Gear будет отдельным этапом;
+- save/restore проверяет BIOS и картридж по имени/размеру, не по хэшу.
+
 ## Отладка
 
 F10 включает режим паузы. В нём стрелка вверх выполняет один кадр вперёд,
@@ -372,6 +421,12 @@ debug/<имя-ROM>/frame-<номер>/
 и `meta.json`. Для Game Boy Color дополнительно пишутся `vram-bank1.bin`,
 `bg-palette.bin`, `obj-palette.bin`, 32 КБ `wram.bin`, а `framebuffer.idx`
 хранит индекс палитры CGB 0..31.
+
+Для Sega Master System снимок содержит `screenshot.png` 256×192,
+`framebuffer.argb/idx` (индекс CRAM 0..31), `ram.bin` (8 КБ), `vram.bin`
+(16 КБ), `cram.bin` (32 байта), `cart-ram.bin`, `registers.txt` (Z80,
+VDP R0–R10, PSG, mapper, memoryControl/ioControl, BIOS/картридж),
+`hashes.txt` и `meta.json`.
 
 Для Atari 2600 снимок содержит:
 

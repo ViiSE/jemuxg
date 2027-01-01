@@ -97,10 +97,12 @@ public final class Frontend {
         boolean colecovision = "colecovision".equals(consoleId);
         boolean gameboy = "gameboy".equals(consoleId);
         boolean gameboyColor = "gameboycolor".equals(consoleId);
+        boolean masterSystem = "mastersystem".equals(consoleId);
         Path resolvedBios = colecovision
                 ? resolveBiosPath(romPath, biosPath)
                 : gameboy ? resolveGameBoyBiosPath(romPath, biosPath)
-                : gameboyColor ? resolveGameBoyColorBiosPath(romPath, biosPath) : null;
+                : gameboyColor ? resolveGameBoyColorBiosPath(romPath, biosPath)
+                : masterSystem ? resolveMasterSystemBiosPath(romPath, biosPath) : null;
         biosMedia = resolvedBios != null
                 ? FileMedia.open(resolvedBios, MediaKind.CARTRIDGE)
                 : null;
@@ -336,6 +338,54 @@ public final class Frontend {
             if (Files.isRegularFile(candidate) && Files.isReadable(candidate)
                     && Files.size(candidate) == 2304) {
                 return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Ищет необязательный BIOS Sega Master System (ровно 8 КБ).
+     */
+    private static Path resolveMasterSystemBiosPath(Path romPath, Path biosPath)
+            throws IOException {
+        if (biosPath != null) {
+            if (!Files.isRegularFile(biosPath) || !Files.isReadable(biosPath)) {
+                throw new IOException("BIOS Sega Master System не найден или недоступен: " + biosPath);
+            }
+            long size = Files.size(biosPath);
+            if (size != 8192) {
+                throw new IOException(
+                        "BIOS Sega Master System должен быть ровно 8192 байта, а файл "
+                                + biosPath + " имеет размер " + size + " байт");
+            }
+            return biosPath;
+        }
+        List<Path> candidates = new ArrayList<>();
+        Path parent = romPath.getParent();
+        if (parent != null) {
+            candidates.add(parent.resolve("sms_bios.bin"));
+            candidates.add(parent.resolve("bios.sms"));
+        }
+        candidates.add(Path.of("bios", "sms_bios.bin"));
+        candidates.add(Path.of("bios", "bios.sms"));
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate) && Files.isReadable(candidate)
+                    && Files.size(candidate) == 8192) {
+                return candidate;
+            }
+        }
+        Path biosDir = Path.of("bios");
+        if (Files.isDirectory(biosDir)) {
+            try (var stream = Files.list(biosDir)) {
+                for (Path candidate : stream.sorted().toList()) {
+                    String name = candidate.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                    if (name.endsWith(".sms") && Files.isRegularFile(candidate)
+                            && Files.size(candidate) == 8192) {
+                        return candidate;
+                    }
+                }
+            } catch (IOException ignored) {
+                // Автопоиск BIOS не критичен: можно запустить с HLE.
             }
         }
         return null;

@@ -4,3 +4,4 @@ ru.viise.jemuxg.console.sg1000.Sg1000Provider
 ru.viise.jemuxg.console.colecovision.ColecoVisionProvider
 ru.viise.jemuxg.console.gameboy.GameBoyProvider
 ru.viise.jemuxg.console.gameboycolor.GameBoyColorProvider
+ru.viise.jemuxg.console.mastersystem.MasterSystemProvider

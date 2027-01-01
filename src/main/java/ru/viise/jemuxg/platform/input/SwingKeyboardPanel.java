@@ -17,6 +17,7 @@ public final class SwingKeyboardPanel extends KeyAdapter implements SwitchPanel 
 
     private static final int RESET_MASK = 1;
     private static final int SELECT_MASK = 2;
+    private static final int PAUSE_MASK = 4;
 
     private volatile int pressedMask;
     private volatile boolean colorEnabled = true;
@@ -27,6 +28,7 @@ public final class SwingKeyboardPanel extends KeyAdapter implements SwitchPanel 
         return switch (button) {
             case RESET -> (pressedMask & RESET_MASK) != 0;
             case SELECT -> (pressedMask & SELECT_MASK) != 0;
+            case PAUSE -> (pressedMask & PAUSE_MASK) != 0;
             case COLOR -> colorEnabled;
             default -> false;
         };
@@ -65,6 +67,9 @@ public final class SwingKeyboardPanel extends KeyAdapter implements SwitchPanel 
                     colorEnabled = !colorEnabled;
                 }
                 return true;
+            case KeyEvent.VK_P:
+                pressedMask |= PAUSE_MASK;
+                return true;
             default:
                 return false;
         }
@@ -85,6 +90,9 @@ public final class SwingKeyboardPanel extends KeyAdapter implements SwitchPanel 
                 return true;
             case KeyEvent.VK_F4:
                 colorKeyDown = false;
+                return true;
+            case KeyEvent.VK_P:
+                pressedMask &= ~PAUSE_MASK;
                 return true;
             default:
                 return false;
